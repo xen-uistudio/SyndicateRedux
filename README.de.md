@@ -26,7 +26,7 @@ mitzuliefern. Grafik, HUD, Menüs und Steuerung werden beim Spielen verbessert.
 
 > [!NOTE]
 > **Hier gibt es das Spiel: [Syndicate Wars bei GOG](https://www.gog.com/en/game/syndicate_wars).**
-> Getestet haben wir **ausschließlich mit der GOG-Version**. Der Launcher erkennt das Spiel an der `MAIN.EXE` dieser Fassung
+> Getestet haben wir die Spieldaten **ausschließlich mit der GOG-Version**, weil uns keine andere zur Verfügung steht. Der Launcher erkennt das Spiel an der `MAIN.EXE` dieser Fassung
 > und nimmt keinen Ordner mit einer anderen an, etwa von der originalen CD.
 
 Das ist nur ein Hinweis, wo du das Spiel legal kaufen kannst; das Projekt steht in keiner Verbindung zu GOG.
