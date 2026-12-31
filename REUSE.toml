@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: 2026 Patrick Pohl
+# SPDX-License-Identifier: GPL-3.0-only
+# Lizenzangaben für Dateien, in denen kein Kommentar stehen kann; alle anderen tragen sie selbst.
+version = 1
+
+[[annotations]]
+path = ["Cargo.lock", "src-tauri/tauri.conf.json", "src-tauri/capabilities/**", "src-tauri/icons/**"]
+SPDX-FileCopyrightText = "2026 Patrick Pohl"
+SPDX-License-Identifier = "GPL-3.0-only"
+
+# Die Spielgrafik auf den Bildern gehört nicht uns
+[[annotations]]
+path = "docs/images/**"
+SPDX-FileCopyrightText = ["2026 Patrick Pohl", "Electronic Arts Inc. (game graphics)"]
+SPDX-License-Identifier = "LicenseRef-Screenshots"
+
+[[annotations]]
+path = "third_party/rust-crates.txt"
+SPDX-FileCopyrightText = "The authors of the listed libraries"
+SPDX-License-Identifier = "LicenseRef-Third-Party"

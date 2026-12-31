@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: 2026 Patrick Pohl
+# SPDX-License-Identifier: GPL-3.0-only
+[package]
+name = "syndicateredux"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+publish = false
+description = "Syndicate Redux: Syndicate Wars (1996) auf heutigen Rechnern"
+
+[[bin]]
+name = "SyndicateRedux"
+path = "src/main.rs"
+
+[dependencies]
+swcore = { path = "../core" }
+# custom-protocol: die Oberfläche steckt im Programm, gebaut wird ohne tauri-cli
+tauri = { version = "2", features = ["custom-protocol"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+cpal = "0.16"
+rfd = { version = "0.15", default-features = false }
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.55"
+windows = { version = "0.62", features = ["Win32_Graphics_Dxgi"] }
+
+[build-dependencies]
+tauri-build = "2"

@@ -1,0 +1,2 @@
+third_party/rust-crates.txt lists the Rust libraries in Syndicate Redux and reproduces their licence texts and copyright notices.
+Each library is under the licence named there.

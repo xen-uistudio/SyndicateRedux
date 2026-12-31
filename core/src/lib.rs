@@ -1,0 +1,25 @@
+// SPDX-FileCopyrightText: 2026 Patrick Pohl
+// SPDX-License-Identifier: GPL-3.0-only
+pub mod ail;
+pub mod beacon;
+pub mod chase;
+pub mod cheat;
+pub mod cpu;
+pub mod crowd;
+pub mod desk;
+pub mod files;
+pub mod fm;
+pub mod fpu;
+pub mod game;
+pub mod goal;
+pub mod hud;
+pub mod le;
+pub mod machine;
+pub mod menu;
+pub mod paint;
+pub mod quick;
+pub mod radar;
+pub mod record;
+pub mod space;
+pub mod zoom;
+pub mod view;

@@ -1,0 +1,43 @@
+# SPDX-FileCopyrightText: 2026 Patrick Pohl
+# SPDX-License-Identifier: GPL-3.0-only
+name: Commercial licence / Kommerzielle Lizenz
+description: Ask for a commercial licence, for example for Steam or GOG / Kommerzielle Lizenz anfragen
+title: "Commercial licence: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please read `COMMERCIAL.md` in this repository first. **Everyone who can see this repository can read this request**: no confidential details, no e-mail addresses or phone numbers.
+
+        Bitte zuerst `COMMERCIAL.md` in diesem Repository lesen. **Jeder, der dieses Repository sieht, kann die Anfrage lesen**: nichts Vertrauliches, keine E-Mail-Adressen oder Telefonnummern.
+  - type: input
+    id: who
+    attributes:
+      label: Who is asking? / Wer fragt an?
+      description: Company or name, country / Firma oder Name, Land
+    validations:
+      required: true
+  - type: textarea
+    id: plan
+    attributes:
+      label: What are you planning? / Was hast du vor?
+    validations:
+      required: true
+  - type: checkboxes
+    id: where
+    attributes:
+      label: Where should it be released? / Wo soll es erscheinen?
+      options:
+        - label: Steam
+        - label: GOG
+        - label: Other / Anderswo
+  - type: dropdown
+    id: game
+    attributes:
+      label: Will the release contain the original game or use its name? / Enthält es das Originalspiel oder benutzt es seinen Namen?
+      options:
+        - "No / Nein"
+        - "Yes, we have the permission of the rights holders / Ja, die Erlaubnis der Rechteinhaber liegt vor"
+        - "Yes, permission is not settled yet / Ja, die Erlaubnis ist noch offen"
+    validations:
+      required: true

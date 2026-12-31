@@ -1,0 +1,129 @@
+<!doctype html>
+<!--
+SPDX-FileCopyrightText: 2026 Patrick Pohl
+SPDX-License-Identifier: GPL-3.0-only
+-->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Syndicate Redux</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="desk.css">
+</head>
+<body data-page="start">
+<svg id="city" viewBox="-500 -300 1000 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
+<header class="top">
+  <h1>Syndicate <b>Redux</b></h1>
+  <nav role="tablist" aria-label="Bereiche">
+    <button role="tab" aria-selected="true" data-page="start">Start</button>
+    <button role="tab" aria-selected="false" data-page="settings">Einstellungen</button>
+    <button role="tab" aria-selected="false" data-page="controls">Steuerung</button>
+  </nav>
+  <div id="language" role="radiogroup" aria-label="Sprache">
+    <button role="radio" data-code="de" lang="de" title="Deutsch">DE</button>
+    <button role="radio" data-code="en" lang="en" title="English">EN</button>
+  </div>
+</header>
+<main>
+  <section id="start">
+    <div class="hero">
+      <h2 id="headline"></h2>
+      <p id="status"></p>
+      <button id="play" disabled>Spielen</button>
+    </div>
+    <div class="panel place">
+      <div><h3>Spielordner</h3><p id="path"></p></div>
+      <button id="choose">Ordner wählen</button>
+    </div>
+  </section>
+  <section id="settings" hidden>
+    <div class="panel">
+      <h3>Spiel</h3>
+      <label class="row"><span>Sprache des Spiels</span><select id="game_language"></select></label>
+      <label class="row"><span>Spieltempo</span><output></output><input type="range" id="fps" min="10" max="30"></label>
+      <p class="hint">Spielschritte je Sekunde: Mehr macht das ganze Spiel schneller. 16 gilt als passendes Tempo; flüssiger wird es über die Bildrate.</p>
+      <label class="row"><span>Anhalten, wenn das Fenster nicht vorn ist</span><input type="checkbox" id="pause"></label>
+    </div>
+    <div class="panel" id="graphics">
+      <h3>Grafik</h3>
+      <div class="row"><span>Bildrate im Einsatz</span><div class="choice" id="frames" role="radiogroup" aria-label="Bildrate im Einsatz"><button role="radio" data-value="0">Original</button><button role="radio" data-value="30">30</button><button role="radio" data-value="60">60</button><button role="radio" data-value="120">120</button></div></div>
+      <div class="row" title="Kantenglättung, Auflösung und Feinheit von Schatten und Spiegelungen. Braucht die neue Grafik-Engine"><span>Grafikqualität</span><div class="choice" id="quality" role="radiogroup" aria-label="Grafikqualität"><button role="radio" data-value="0">Niedrig</button><button role="radio" data-value="1">Mittel</button><button role="radio" data-value="2">Hoch</button></div></div>
+      <div class="row" id="cards"><span>Grafikkarte</span><select id="saving" title="Gilt ab dem nächsten Start des Launchers"></select><button id="restart" hidden>Neu starten</button></div>
+      <label class="row" title="Zeichnet den Einsatz auf der Grafikkarte: glatte Kanten, feinere Texturen, leuchtendes Licht. Aus: die Grafik des Originals"><span>Neue Grafik-Engine</span><input type="checkbox" id="engine"></label>
+      <label class="row" title="Häuser und Fahrzeuge werfen Schatten, Ecken sind dunkler, Lampen und Feuer beleuchten ihre Umgebung. Braucht die neue Grafik-Engine"><span>Schatten und Licht</span><input type="checkbox" id="shadows"></label>
+      <label class="row" title="Dunst über der Stadt, Lampen mit Lichthof, Spiegelungen auf Straßen und Pfützen. Braucht die neue Grafik-Engine"><span>Nebel und nasse Straßen</span><input type="checkbox" id="weather"></label>
+      <label class="row" title="Verdeckt ein Haus einen Agenten oder das Fahrzeug, dem die Kamera folgt, wird das ganze Haus durchscheinend. Braucht die neue Grafik-Engine"><span>Häuser vor Agenten durchscheinend</span><input type="checkbox" id="through"></label>
+      <label class="row" title="Im Einsatz füllt die Stadt die ganze Breite des Fensters. Aus: 4:3 wie im Original. Braucht die neue Grafik-Engine"><span>Breitbild</span><input type="checkbox" id="wide"></label>
+      <label class="row"><span>Doppelte Auflösung im Einsatz</span><input type="checkbox" id="double"></label>
+      <label class="row"><span>Bild weich vergrößern</span><input type="checkbox" id="smooth"></label>
+      <label class="row"><span>Helligkeit</span><output></output><input type="range" id="brightness" min="50" max="200" step="5"></label>
+      <p class="hint">Die Bildrate ändert das Spieltempo nicht. Bildrate, Engine und doppelte Auflösung brauchen das moderne HUD; mit der Engine bestimmt die Grafikqualität, wie fein gezeichnet wird.</p>
+    </div>
+    <div class="panel wide">
+      <h3>Anzeige und Ton</h3>
+      <label class="row"><span>Lautstärke</span><output></output><input type="range" id="volume" min="0" max="100"></label>
+      <label class="row"><span>Scharf gezeichnete Menüs</span><input type="checkbox" id="modern_menus"></label>
+      <label class="row"><span>Modernes HUD im Einsatz</span><input type="checkbox" id="modern_hud"></label>
+      <label class="row"><span>Im Vollbild spielen</span><input type="checkbox" id="fullscreen"></label>
+    </div>
+  </section>
+  <section id="controls" hidden>
+    <div class="panel"><h3>Agenten</h3><div class="keys" data-keys="agents"></div></div>
+    <div class="panel"><h3>Ansicht und Spiel</h3><div class="keys" data-keys="view"></div></div>
+    <div class="panel wide"><h3>Maus und feste Tasten</h3><dl></dl></div>
+    <div class="wide foot"><p class="hint">Zum Ändern auf eine Taste klicken und die neue drücken. Die Belegung gilt im Einsatz; im Spiel unter SYSTEM bitte nichts umstellen.</p><button id="defaults">Standardbelegung</button></div>
+  </section>
+  <p id="error" role="alert"></p>
+</main>
+<div id="game" hidden><canvas></canvas>
+  <div id="hud" class="hud" hidden>
+    <div class="crowd" hidden></div>
+    <div class="arms" hidden></div>
+    <div class="agents"></div>
+    <div class="thermal"></div>
+    <canvas class="hearts"></canvas>
+    <canvas class="map"></canvas><canvas class="marks"></canvas>
+    <svg class="frame" viewBox="0 0 136 124"><path d="M1 123V2H106L132 28V123Z"/><path class="corner" d="M1 15V2H14M120 123H132V111M1 111V123H14"/></svg>
+    <p class="result"></p>
+    <p class="message"></p>
+    <div class="tip" hidden></div>
+  </div>
+  <canvas id="menu" hidden></canvas>
+  <div id="desk" hidden></div>
+  <div id="pausemenu" hidden></div>
+  <div id="again" hidden><button id="quicksave">Schnell speichern</button><button id="quickload">Schnell laden</button><button id="replay">Mission neu starten</button></div>
+  <div id="system" hidden>
+    <h2>Menü</h2>
+    <div class="tabs" role="tablist" aria-label="Menü"><button role="tab" data-tab="graphics">Grafik</button><button role="tab" data-tab="cheats">Cheats</button></div>
+    <div class="panel" id="cheats">
+      <dl id="stock"></dl>
+      <div class="once"><button data-cheat="money">+100.000 Geld</button><button data-cheat="scientists">+10 Forscher</button><button data-cheat="day">1 Forschungstag</button><button data-cheat="day" data-times="10">10 Forschungstage</button></div>
+      <div class="once mission"><button data-mission="revive" title="Sie stehen dort wieder auf, wo sie liegen, mit voller Gesundheit und ihren Waffen">Tote Agenten wiederbeleben</button><button data-mission="win" title="Der Einsatz gilt als gewonnen. Mit Enter geht es weiter">Mission gewinnen</button></div>
+      <p class="hint" id="idle">Es ist keine Forschung ausgewählt: Forschungstage bringen nichts.</p>
+      <div class="switches">
+        <label class="row"><span>Unendlich Leben</span><input type="checkbox" data-switch="health"></label>
+        <label class="row"><span>Unendlich Energie</span><input type="checkbox" data-switch="energy"></label>
+        <label class="row"><span>Unendlich Ausdauer</span><input type="checkbox" data-switch="stamina"></label>
+        <label class="row" title="Kein Nachladen; Granaten und Minen gehen nicht aus"><span>Unendlich Munition</span><input type="checkbox" data-switch="weapons"></label>
+        <label class="row" title="Der Überzeugungsstrahler wirkt sofort auf jeden"><span>Jeden sofort überzeugen</span><input type="checkbox" data-switch="persuade"></label>
+      </div>
+    </div>
+    <div class="ends"><button id="resume">Weiter</button><button id="quit">Spiel beenden</button></div>
+  </div>
+  <div id="quicknote" role="status"></div>
+  <p>Spiel wird gestartet …</p></div>
+<script src="lang.js"></script>
+<script src="city.js"></script>
+<script src="heart.js"></script>
+<script src="radar.js"></script>
+<script src="hud.js"></script>
+<script src="menu.js"></script>
+<script src="system.js"></script>
+<script src="film.js"></script>
+<script src="desk.js"></script>
+<script src="engine.js"></script>
+<script src="game.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

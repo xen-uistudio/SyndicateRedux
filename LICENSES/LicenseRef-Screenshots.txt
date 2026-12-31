@@ -1,0 +1,4 @@
+The screenshots in docs/images show Syndicate Redux together with the original game Syndicate Wars.
+
+The game graphics visible in them belong to Electronic Arts Inc. or their respective owners. The screenshots only show how
+Syndicate Redux works. They are not covered by the licences of Syndicate Redux, and no rights to the game graphics are granted.

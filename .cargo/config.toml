@@ -1,0 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Patrick Pohl
+# SPDX-License-Identifier: GPL-3.0-only
+[target.x86_64-pc-windows-msvc]
+# keine Visual-C++-Laufzeit auf dem Ziel-PC nötig
+rustflags = ["-C", "target-feature=+crt-static"]

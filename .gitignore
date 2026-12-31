@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: 2026 Patrick Pohl
+# SPDX-License-Identifier: GPL-3.0-only
+target/
+src-tauri/gen/
+*.log
+# Originaldateien des Spiels: nie weitergeben
+game_files/
+*.gog
+*.ins
+*.iso
+*.bin
+*.cue
+MAIN.EXE
