@@ -36,6 +36,11 @@ const TEXTS: &[(&str, &str)] = &[
     ("In diesem Ordner liegt keine passende Fassung von Syndicate Wars.", "This folder does not contain a supported version of Syndicate Wars."),
     ("Das CD-Abbild game.gog fehlt: Das Spiel läuft, aber ohne Musik.", "The CD image game.gog is missing: the game runs, but without music."),
     ("Ordner von Syndicate Wars wählen", "Choose the Syndicate Wars folder"),
+    ("In den Ordner des Programms lässt sich nicht schreiben.", "The program's folder is not writable."),
+    ("Der Umzug der Daten ist fehlgeschlagen:", "Moving the data failed:"),
+    ("Das Kopieren der Spieldaten ist fehlgeschlagen:", "Copying the game data failed:"),
+    ("Bitte warte, bis das Kopieren fertig ist.", "Please wait until copying has finished."),
+    ("Bitte beende zuerst das Spiel.", "Please quit the game first."),
     ("Das Spiel läuft schon.", "The game is already running."),
     ("Das Spiel wurde unerwartet beendet. Näheres steht in", "The game ended unexpectedly. Details are in"),
 ];

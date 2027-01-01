@@ -258,29 +258,33 @@ pub fn command(m: &mut Machine, command: Command) -> bool {
     true
 }
 
+/// Ginge die Person an `t` auf den Agenten an `agent` los? Manche stört erst eine Waffe oder dass sie gezogen ist.
+pub fn hostile(c: &mut Cpu, t: u32, agent: u32) -> bool {
+    let (group, other) = (c.rd8(agent + 0x51) & 31, c.rd8(t + 0x51) & 31);
+    if other == group { return false; }
+    let (drawn, armed) = (c.rd8(agent + 0x99) != 0, c.rd32(agent + 0xa4) != 0);
+    let attitude = game::ATTITUDES + other as u32 * 40;
+    let holds = |c: &mut Cpu, field: u32| c.rd32(attitude + field * 4) >> group & 1 != 0;
+    !holds(c, 3) && (holds(c, 0) || drawn && holds(c, 1) || armed && holds(c, 2))
+}
+
 /// Wie angespannt der Agent an `agent` gerade sein muss.
 fn stress(c: &mut Cpu, things: u32, agent: u32) -> u8 {
     // Abzug gedrückt, Waffe lädt auf, von einem Treffer zurückgestoßen oder gerade geschossen (Wartezeit bis zum nächsten Schuss)
     let firing = |c: &mut Cpu, t: u32| c.rd32(t + 0xc) & 0x10c00 != 0 || c.rd16(t + 0x58) != 0;
     if firing(c, agent) { return 2; }
     let place = |c: &mut Cpu, t: u32| (c.rd32(t + 0x18) as i32 as i64 >> 8, c.rd32(t + 0x20) as i32 as i64 >> 8);
-    let (group, (x, z)) = (c.rd8(agent + 0x51) & 31, place(c, agent));
-    let (drawn, armed) = (c.rd8(agent + 0x99) != 0, c.rd32(agent + 0xa4) != 0);
+    let (x, z) = place(c, agent);
     let mut worst = 0;
     for i in 1..game::THING_COUNT {
         let t = things + i * game::THING_SIZE;
         // nur lebende, bewaffnete Personen
-        if c.rd8(t + 9) != 3 || t == agent || c.rd32(t + 0xc) & 2 != 0 || c.rd32(t + 0xa4) == 0 { continue; }
+        if c.rd8(t + 9) != 3 || t == agent || c.rd32(t + 0xc) & 2 != 0 || c.rd32(t + 0xa4) & crate::crowd::ARMED == 0 { continue; }
         let aims = c.rd32(t + 0x40) == agent;
         if aims && firing(c, t) { return 2; }
         if worst > 0 { continue; }
-        let other = c.rd8(t + 0x51) & 31;
-        if other == group { continue; }
-        let attitude = game::ATTITUDES + other as u32 * 40;
-        let holds = |c: &mut Cpu, field: u32| c.rd32(attitude + field * 4) >> group & 1 != 0;
-        let hostile = !holds(c, 3) && (holds(c, 0) || drawn && holds(c, 1) || armed && holds(c, 2));
         let (a, b) = place(c, t);
-        if hostile && (aims || (a - x).pow(2) + (b - z).pow(2) < NEAR * NEAR) { worst = 1; }
+        if hostile(c, t, agent) && (aims || (a - x).pow(2) + (b - z).pow(2) < NEAR * NEAR) { worst = 1; }
     }
     worst
 }

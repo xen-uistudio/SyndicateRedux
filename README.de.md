@@ -37,13 +37,13 @@ Das ist nur ein Hinweis, wo du das Spiel legal kaufen kannst; das Projekt steht 
 |---|---|
 | ![Neue Grafik-Engine und neues HUD](docs/images/de/mission.jpg) | ![Das originale Aussehen](docs/images/de/like-1996.jpg) |
 
-- **Grafik:** eigene Engine auf der Grafikkarte in der Auflösung des Fensters, mit Schatten, Lichtern, Nebel und nassen Straßen
+- **Grafik:** eigene Engine auf der Grafikkarte in der Auflösung des Fensters, mit Schatten, weit scheinenden Lichtern, Nebel und nassen Straßen; jede Option einzeln einstellbar
 - **Breitbild:** bis 2,4:1 im Einsatz, und hinaus geht es doppelt so weit
 - **Bildrate:** bis 120 Bilder je Sekunde; das Spieltempo bleibt gleich
 - **HUD:** Agenten mit Herzmonitor, Waffenliste, neu gezeichneter Sucher, Name und Bild von Dingen am Boden
 - **Menüs:** eigene Ansichten für Auftrag, Weltkarte, Kältekammern, Ausrüstung und Forschung, mit den Filmen des Originals
 - **Steuerung:** jede Taste ist änderbar, Befehle für die Gruppe, Klicks treffen den Boden genau unter dem Mauszeiger
-- **Neue Möglichkeiten:** im Einsatz schnell speichern, durchscheinende Häuser vor Agenten, Überzeugte steuern,
+- **Neue Möglichkeiten:** Hinweise an jedem Ziel, was zu tun ist, im Einsatz schnell speichern, durchscheinende Häuser vor Agenten, Überzeugte steuern,
   scharfer Sprengstoff blinkt, Mission neu starten, Cheats
 
 | Kältekammern | Ausrüstung |
@@ -54,18 +54,26 @@ Das ist nur ein Hinweis, wo du das Spiel legal kaufen kannst; das Projekt steht 
 
 Ein Haus, das deine Agenten verdeckt, wird durchscheinend; nur seine Kanten bleiben stehen.
 
-Grafik-Engine, Schatten, Nebel, Breitbild, durchscheinende Häuser, HUD und Menüs lassen sich einzeln abschalten.
+![Ein Strich führt vom Ziel zur Aufschrift „Ziel eliminieren“](docs/images/de/hints.jpg)
+
+An jedem Ziel steht, was zu tun ist: eliminieren, überzeugen, bergen, beschützen, zum Zielpunkt bringen.
+
+Grafik-Engine, Schatten, Nebel, Breitbild, durchscheinende Häuser, Hinweise, HUD und Menüs lassen sich einzeln abschalten.
 
 ## Loslegen
 
 1. [Syndicate Wars von GOG](https://www.gog.com/en/game/syndicate_wars) installieren.
 2. Das ZIP aus den [Releases](https://github.com/xen-uistudio/SyndicateRedux/releases) laden und entpacken. Das Programm ist nicht signiert, daher kann Windows beim ersten Start
    warnen. Für macOS gibt es noch keinen Download, dort musst du es selbst bauen ([siehe unten](#bauen-und-starten)).
-3. `SyndicateRedux.exe` starten. Es sucht das Spiel an den üblichen Orten; sonst wählst du den Ordner selbst. Dann auf „Spielen“ klicken.
+3. Den entpackten Ordner dorthin legen, wo er bleiben soll, und `SyndicateRedux.exe` starten. Es sucht das Spiel an den üblichen Orten;
+   sonst wählst du den Ordner selbst. Einmal auf „Spieldaten kopieren“ klicken, dann auf „Spielen“.
 
-Die Spieldateien werden dort gelesen, wo sie liegen; kopiert wird nichts. Spielstände, Einstellungen und ein Protokoll liegen in
-`%LOCALAPPDATA%\syndicateredux.launcher` (Windows) oder `~/Library/Application Support/syndicateredux.launcher` (macOS). Spielstände der
-GOG-Fassung sind ebenfalls sichtbar, werden aber nur gelesen.
+Der Launcher kopiert die Spieldaten, knapp 1 GB, in den Ordner `gamedata` neben `SyndicateRedux.exe`. Deine GOG-Installation bleibt
+unverändert. Auch Spielstände, Einstellungen und ein Protokoll liegen dort. Für ein Update entpackst du die neue Version über die alte
+und behältst `gamedata`. Unter „Speicherort“ kannst du auf die Anwendungsdaten deines Kontos umstellen,
+`%LOCALAPPDATA%\syndicateredux.launcher` (Windows) oder `~/Library/Application Support/syndicateredux.launcher` (macOS); Vorhandenes zieht mit
+um. Dort landen die Daten auch, wenn sich der Ordner des Programms nicht beschreiben lässt oder du es direkt aus der ZIP startest. Der
+Zwischenspeicher des Fensters bleibt immer dort. Spielstände aus Version 0.1.0 ziehen von selbst nach `gamedata` um.
 
 Den Launcher und unsere Menüs gibt es auf Deutsch und Englisch, das Spiel selbst in allen Sprachen der GOG-Fassung: Englisch,
 Deutsch, Französisch, Italienisch, Spanisch und Schwedisch.
@@ -78,7 +86,7 @@ Das ist eine frühe Fassung, geprüft nur unter Windows 11 und nur mit der GOG-V
 |---|---|
 | Menüs, Besprechung und Beginn der ersten Mission in allen sechs Sprachen; Speichern und Laden; Spielstände beider Kampagnen | geprüft |
 | HUD, Grafik-Engine, Breitbild, Zwischenbilder, Schnellspeichern, durchscheinende Häuser, Steuern von Überzeugten, Cheats | in einer bis drei Missionen geprüft; Regen nur simuliert |
-| Korrektur am Original: Überzeugte, die ausgeschaltet werden sollen, gelten als erledigt | in der ersten Mission geprüft |
+| Korrektur am Original: Überzeugte, die ausgeschaltet werden sollen, gelten als erledigt, auch der Saboteur bei der Kirche | in zwei Missionen geprüft |
 | Effekte, Sprache, CD-Musik, FM-Musik | werden erzeugt; Lautstärken noch nicht mit dem Original verglichen |
 | Spätere Missionen, ganze Kampagnen | noch nicht geprüft |
 | macOS | nur der Quelltext geprüft; dort noch nicht gebaut oder ausgeführt |
@@ -120,7 +128,7 @@ und Spielstände bleiben die des Originals.
 | Ordner | Inhalt |
 |---|---|
 | `core` | der PC: Prozessor (`cpu`, `fpu`), Programmlader (`le`), DOS, Bild, Maus, CD (`machine`), Schnellspeichern (`machine/snapshot`), Dateien (`files`), Ersatz für die Tonbibliothek von Miles (`ail`), FM-Musik (`fm`), Werte für das HUD (`hud`), Inhalt der originalen Menüs (`menu`), eigene Menüs außerhalb der Einsätze (`desk`), was das Fenster selbst zeichnet (`view`), Zwischenbilder (`paint`), eigene Fassungen der langsamsten Schritte (`quick`), Zeichnungen für die Grafikkarte (`record`), ihr Ort in der Stadt und die Lichter (`space`), Sucher (`radar`), Missionsziele (`goal`), Cheats (`cheat`) |
-| `src-tauri` | das Programm des Launchers: Einstellungen, Suche nach dem Spiel, Tonausgabe, das laufende Spiel |
+| `src-tauri` | das Programm des Launchers: Einstellungen, Suche und Kopie des Spiels, Tonausgabe, das laufende Spiel |
 | `ui` | die Oberfläche in reinem HTML, CSS und JavaScript; die Grafik-Engine ist `engine.js`, die Menüs außerhalb der Einsätze sind `desk.js`, die Filme darin `film.js` |
 | `docs` | Anleitung und Bilder |
 | `third_party` | Lizenzen der Rust-Bibliotheken |

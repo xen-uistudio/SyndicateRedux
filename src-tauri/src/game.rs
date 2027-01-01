@@ -30,10 +30,12 @@ pub enum Event {
 
 /// Der Schnellspielstand, neben dem Ordner mit den Spielständen des Spiels.
 pub const QUICK: &str = "schnellspielstand.bin";
+pub const SAVES: &str = "spielstand";
+pub const LOG: &str = "syndicateredux.log";
 
 /// Ein fertiges Bild mit dem, was wir darüber zeichnen.
 #[derive(Clone, Default)]
-pub struct Shot { pub width: u16, pub height: u16, pub palette: Vec<u8>, pub pixels: Vec<u8>, pub view: Arc<Vec<u8>>, pub drawing: Option<Arc<Drawing>> }
+pub struct Shot { pub width: u16, pub height: u16, pub palette: Vec<u8>, pub pixels: Vec<u8>, pub view: Arc<Vec<u8>>, pub drawing: Option<Arc<Drawing>>, /** Aus `swcore::hint::pack`. */ pub hints: Vec<u8> }
 
 /// Dasselbe Bild als Zeichnung für die Grafikkarte; siehe `swcore::record`.
 pub struct Drawing { pub vertices: Vec<u8>, pub space: Vec<u8>, pub glowing: Vec<u8>, pub store: Arc<Store> }
@@ -54,6 +56,7 @@ pub struct Shared {
     rate: AtomicU32,
     large: AtomicBool,
     engine: AtomicBool,
+    hints: AtomicBool,
     place: AtomicU8,
     /// Das Spiel hat seine Seite VIDEO geöffnet; dann zeigen wir unsere Grafikeinstellungen.
     graphics: AtomicBool,
@@ -65,11 +68,11 @@ pub struct Shared {
 
 impl Shared {
     pub fn new(volume: u32) -> Shared {
-        Shared { picture: Mutex::default(), ready: Condvar::new(), weapons: Mutex::default(), catalog: Mutex::default(), inputs: Mutex::default(), running: AtomicBool::new(false), stop: AtomicBool::new(false), paused: AtomicBool::new(false), volume: Arc::new(AtomicU32::new(volume)), rate: AtomicU32::new(60), large: AtomicBool::new(false), engine: AtomicBool::new(false), place: AtomicU8::new(0), graphics: AtomicBool::new(false), quick: AtomicU8::new(0), width: AtomicU32::new(640) }
+        Shared { picture: Mutex::default(), ready: Condvar::new(), weapons: Mutex::default(), catalog: Mutex::default(), inputs: Mutex::default(), running: AtomicBool::new(false), stop: AtomicBool::new(false), paused: AtomicBool::new(false), volume: Arc::new(AtomicU32::new(volume)), rate: AtomicU32::new(60), large: AtomicBool::new(false), engine: AtomicBool::new(false), hints: AtomicBool::new(false), place: AtomicU8::new(0), graphics: AtomicBool::new(false), quick: AtomicU8::new(0), width: AtomicU32::new(640) }
     }
     pub fn volume(&self, v: u32) { self.volume.store(v, Relaxed) }
     /// Bildrate, Auflösung und Grafik-Engine; gilt sofort, auch im laufenden Einsatz.
-    pub fn quality(&self, s: &Settings) { self.rate.store(s.frames, Relaxed); self.large.store(s.double, Relaxed); self.engine.store(s.engine, Relaxed) }
+    pub fn quality(&self, s: &Settings) { self.rate.store(s.frames, Relaxed); self.large.store(s.double, Relaxed); self.engine.store(s.engine, Relaxed); self.hints.store(s.hints, Relaxed) }
     fn style(&self) -> Style { if self.engine.load(Relaxed) { Style::Engine } else if self.large.load(Relaxed) { Style::Double } else { Style::Usual } }
     pub fn show(&self, shot: Shot) {
         let mut p = self.picture.lock().unwrap();
@@ -92,10 +95,11 @@ impl Shared {
             Event::Quick(save) => Input::Quick { save },
         }));
     }
+    pub fn playing(&self) -> bool { self.running.load(Relaxed) }
     pub fn weapons(&self) -> Vec<Weapon> { self.weapons.lock().unwrap().clone() }
     pub fn catalog(&self) -> Catalog { self.catalog.lock().unwrap().clone() }
     /// Wartet kurz auf ein Bild nach `after`; im Einsatz soll es `width` breit sein. Antwort: Nummer (4 Bytes), Breite und Höhe (je 2), Palette
-    /// (256 mal RGB), Bildpunkte oder bei Höhe 0 eine Zeichnung (256 leuchtende Farben; Anzahl neuer Stücke, je Seite, X, Y, 0, Breite und Höhe zu 2 Bytes, Punkte; Länge und Ecken), ein Byte (1: es folgt eine neue Anzeige; 2: im Einsatz, 4: sein Ausgang steht fest, 8: in den Menüs, 16: Grafikeinstellungen zeigen, darüber mal 32: `Outcome`), dann neue Symbole für die Menüs (Anzahl, je Kennung, Breite und Höhe zu 4 Bytes,
+    /// (256 mal RGB), Bildpunkte oder bei Höhe 0 eine Zeichnung (256 leuchtende Farben; Anzahl neuer Stücke, je Seite, X, Y, 0, Breite und Höhe zu 2 Bytes, Punkte; Länge und Ecken), die Hinweise aus `hint::pack`, ein Byte (1: es folgt eine neue Anzeige; 2: im Einsatz, 4: sein Ausgang steht fest, 8: in den Menüs, 16: Grafikeinstellungen zeigen, darüber mal 32: `Outcome`), dann neue Symbole für die Menüs (Anzahl, je Kennung, Breite und Höhe zu 4 Bytes,
     /// Farben, Maske) und, wenn wir etwas selbst zeichnen, `pack`; leer, wenn nichts Neues kam.
     pub fn frame(&self, after: u32, width: u32) -> Vec<u8> {
         self.width.store(width, Relaxed);
@@ -127,6 +131,7 @@ impl Shared {
                 if let Some(p) = part { out.extend(p); }
             }
         }
+        out.extend(&p.shot.hints);
         // Zwischenbilder teilen sich die Anzeige; sie zu wiederholen kostet nur Zeit
         let fresh = !p.seen.as_ref().is_some_and(|s| Arc::ptr_eq(s, &p.shot.view));
         p.seen = Some(p.shot.view.clone());
@@ -156,11 +161,11 @@ struct Window { shared: Arc<Shared>, view: Arc<Vec<u8>>, stage: Option<Stage>, s
 
 impl Host for Window {
     fn frame(&mut self, width: usize, height: usize, pixels: &[u8], palette: &[u8; 768]) {
-        let shot = Shot { width: width as u16, height: height as u16, pixels: pixels.to_vec(), palette: palette.to_vec(), view: self.view.clone(), drawing: None };
+        let shot = Shot { width: width as u16, height: height as u16, pixels: pixels.to_vec(), palette: palette.to_vec(), view: self.view.clone(), drawing: None, hints: vec![0] };
         match (&mut self.stage, self.scene.take()) {
             (Some(stage), Some(scene)) => {
                 let from = self.start + Duration::from_secs_f64(scene.from / 1000.0);
-                if stage.play(scene, shot.clone(), from, self.shared.rate.load(Relaxed), self.shared.style()) { return; }
+                if stage.play(scene, shot.clone(), from, self.shared.rate.load(Relaxed), self.shared.style(), self.shared.hints.load(Relaxed)) { return; }
             }
             (Some(stage), None) => {
                 stage.clear();
@@ -219,9 +224,9 @@ pub fn play(settings: &Settings, data: &Path, shared: Arc<Shared>) -> Result<(),
 
 fn run(settings: &Settings, data: &Path, shared: Arc<Shared>) -> Result<(), String> {
     let folder = Path::new(&settings.folder);
-    let over = data.join("spielstand");
+    let over = data.join(SAVES);
     std::fs::create_dir_all(&over).map_err(|e| e.to_string())?;
-    let journal = data.join("syndicateredux.log");
+    let journal = data.join(LOG);
     let host = Window { sound: Sound::open(shared.volume.clone()), log: File::create(&journal).ok(), start: Instant::now(), view: Arc::default(), scene: None, paused: false, stage: settings.modern_hud.then(|| Stage::new(shared.clone())), shared };
     let disc = find::disc(folder).and_then(|p| Disc::open(&p).ok());
     let mut m = Machine::new(folder, &over, disc, "/w /g", Box::new(host))?;

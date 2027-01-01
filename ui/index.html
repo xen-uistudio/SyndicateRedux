@@ -31,10 +31,16 @@ SPDX-License-Identifier: GPL-3.0-only
       <h2 id="headline"></h2>
       <p id="status"></p>
       <button id="play" disabled>Spielen</button>
+      <button id="import" hidden>Spieldaten kopieren</button>
+      <button id="leave" class="link" hidden>Ohne Kopieren benutzen</button>
+      <div id="progress" role="progressbar" aria-label="Fortschritt" aria-valuemin="0" aria-valuemax="100" hidden><i></i></div>
     </div>
     <div class="panel place">
-      <div><h3>Spielordner</h3><p id="path"></p></div>
-      <button id="choose">Ordner wählen</button>
+      <div><h3>Spieldaten</h3><p id="path"></p></div>
+      <div class="ways">
+        <label title="Spieldaten, Spielstände und Einstellungen ziehen beim Umstellen mit um. Gibt es dort schon welche, bleiben beide, wo sie sind"><span>Speicherort</span><select id="place"><option value="1">Neben dem Programm</option><option value="0">Anwendungsdaten</option></select></label>
+        <button id="choose">Anderer Ordner</button>
+      </div>
     </div>
   </section>
   <section id="settings" hidden>
@@ -45,27 +51,35 @@ SPDX-License-Identifier: GPL-3.0-only
       <p class="hint">Spielschritte je Sekunde: Mehr macht das ganze Spiel schneller. 16 gilt als passendes Tempo; flüssiger wird es über die Bildrate.</p>
       <label class="row"><span>Anhalten, wenn das Fenster nicht vorn ist</span><input type="checkbox" id="pause"></label>
     </div>
-    <div class="panel" id="graphics">
-      <h3>Grafik</h3>
-      <div class="row"><span>Bildrate im Einsatz</span><div class="choice" id="frames" role="radiogroup" aria-label="Bildrate im Einsatz"><button role="radio" data-value="0">Original</button><button role="radio" data-value="30">30</button><button role="radio" data-value="60">60</button><button role="radio" data-value="120">120</button></div></div>
-      <div class="row" title="Kantenglättung, Auflösung und Feinheit von Schatten und Spiegelungen. Braucht die neue Grafik-Engine"><span>Grafikqualität</span><div class="choice" id="quality" role="radiogroup" aria-label="Grafikqualität"><button role="radio" data-value="0">Niedrig</button><button role="radio" data-value="1">Mittel</button><button role="radio" data-value="2">Hoch</button></div></div>
-      <div class="row" id="cards"><span>Grafikkarte</span><select id="saving" title="Gilt ab dem nächsten Start des Launchers"></select><button id="restart" hidden>Neu starten</button></div>
-      <label class="row" title="Zeichnet den Einsatz auf der Grafikkarte: glatte Kanten, feinere Texturen, leuchtendes Licht. Aus: die Grafik des Originals"><span>Neue Grafik-Engine</span><input type="checkbox" id="engine"></label>
-      <label class="row" title="Häuser und Fahrzeuge werfen Schatten, Ecken sind dunkler, Lampen und Feuer beleuchten ihre Umgebung. Braucht die neue Grafik-Engine"><span>Schatten und Licht</span><input type="checkbox" id="shadows"></label>
-      <label class="row" title="Dunst über der Stadt, Lampen mit Lichthof, Spiegelungen auf Straßen und Pfützen. Braucht die neue Grafik-Engine"><span>Nebel und nasse Straßen</span><input type="checkbox" id="weather"></label>
-      <label class="row" title="Verdeckt ein Haus einen Agenten oder das Fahrzeug, dem die Kamera folgt, wird das ganze Haus durchscheinend. Braucht die neue Grafik-Engine"><span>Häuser vor Agenten durchscheinend</span><input type="checkbox" id="through"></label>
-      <label class="row" title="Im Einsatz füllt die Stadt die ganze Breite des Fensters. Aus: 4:3 wie im Original. Braucht die neue Grafik-Engine"><span>Breitbild</span><input type="checkbox" id="wide"></label>
-      <label class="row"><span>Doppelte Auflösung im Einsatz</span><input type="checkbox" id="double"></label>
-      <label class="row"><span>Bild weich vergrößern</span><input type="checkbox" id="smooth"></label>
-      <label class="row"><span>Helligkeit</span><output></output><input type="range" id="brightness" min="50" max="200" step="5"></label>
-      <p class="hint">Die Bildrate ändert das Spieltempo nicht. Bildrate, Engine und doppelte Auflösung brauchen das moderne HUD; mit der Engine bestimmt die Grafikqualität, wie fein gezeichnet wird.</p>
-    </div>
-    <div class="panel wide">
+    <div class="panel">
       <h3>Anzeige und Ton</h3>
       <label class="row"><span>Lautstärke</span><output></output><input type="range" id="volume" min="0" max="100"></label>
       <label class="row"><span>Scharf gezeichnete Menüs</span><input type="checkbox" id="modern_menus"></label>
       <label class="row"><span>Modernes HUD im Einsatz</span><input type="checkbox" id="modern_hud"></label>
       <label class="row"><span>Im Vollbild spielen</span><input type="checkbox" id="fullscreen"></label>
+    </div>
+    <div class="panel wide" id="graphics">
+      <h3>Grafik</h3>
+      <div class="row" title="Zeichnet Zwischenbilder; das Tempo des Spiels bleibt gleich"><span>Bildrate im Einsatz</span><div class="choice" id="frames" role="radiogroup" aria-label="Bildrate im Einsatz"><button role="radio" data-value="0">Original</button><button role="radio" data-value="30">30</button><button role="radio" data-value="60">60</button><button role="radio" data-value="120">120</button></div></div>
+      <div class="row" title="Stellt die Optionen mit Balken auf einmal ein. Jede lässt sich danach einzeln ändern. Braucht die neue Grafik-Engine"><span>Grafikqualität</span><div class="choice" id="preset" role="radiogroup" aria-label="Grafikqualität"><button role="radio" data-value="0">Niedrig</button><button role="radio" data-value="1">Mittel</button><button role="radio" data-value="2">Hoch</button></div></div>
+      <div class="row" title="Glättet die Kanten von Häusern und Fahrzeugen. Braucht die neue Grafik-Engine"><span data-cost="1">Kantenglättung</span><div class="choice" id="antialias" role="radiogroup" aria-label="Kantenglättung"><button role="radio" data-value="0">Aus</button><button role="radio" data-value="2">2×</button><button role="radio" data-value="4">4×</button></div></div>
+      <div class="row" title="Wie genau Schatten, dunkle Ecken und Spiegelungen gerechnet werden. Braucht die neue Grafik-Engine"><span data-cost="1">Feinheit der Effekte</span><div class="choice" id="quality" role="radiogroup" aria-label="Feinheit der Effekte"><button role="radio" data-value="0">Niedrig</button><button role="radio" data-value="1">Mittel</button><button role="radio" data-value="2">Hoch</button></div></div>
+      <label class="row" title="Kleiner gezeichnet und auf das Fenster vergrößert: spart auf großen Bildschirmen am meisten. Braucht die neue Grafik-Engine"><span data-cost="3">Auflösung</span><output></output><input type="range" id="resolution" min="50" max="100" step="5"></label>
+      <label class="row"><span>Helligkeit</span><output></output><input type="range" id="brightness" min="50" max="200" step="5"></label>
+      <div class="row" id="cards"><span>Grafikkarte</span><select id="saving" title="Gilt ab dem nächsten Start des Launchers"></select><button id="restart" hidden>Neu starten</button></div>
+      <label class="row" title="Zeichnet den Einsatz auf der Grafikkarte: glatte Kanten, feinere Texturen, leuchtendes Licht. Aus: die Grafik des Originals"><span>Neue Grafik-Engine</span><input type="checkbox" id="engine"></label>
+      <label class="row" title="Weiter Lichtschein, mehr Zeichnung in dunklen Straßen, und helle Flächen laufen nicht ins Weiße. Braucht die neue Grafik-Engine"><span data-cost="1">Kräftiges Licht</span><input type="checkbox" id="strong_light"></label>
+      <label class="row" title="Häuser und Fahrzeuge werfen Schatten, Ecken sind dunkler, Lampen und Feuer beleuchten ihre Umgebung. Braucht die neue Grafik-Engine"><span data-cost="2">Schatten und Licht</span><input type="checkbox" id="shadows"></label>
+      <label class="row" title="Spiegelungen auf Straßen und Pfützen. Braucht die neue Grafik-Engine"><span data-cost="2">Nasse Straßen</span><input type="checkbox" id="wet"></label>
+      <label class="row" title="Dunst über der Stadt und Lampen mit Lichthof. Braucht die neue Grafik-Engine"><span data-cost="1">Nebel</span><input type="checkbox" id="weather"></label>
+      <label class="row" title="Gitter und Pflaster flimmern weit herausgezoomt nicht, und der Rand der Karte verliert sich. Braucht die neue Grafik-Engine"><span data-cost="1">Ruhiges Fernbild</span><input type="checkbox" id="calm"></label>
+      <label class="row" title="Verdeckt ein Haus einen Agenten oder das Fahrzeug, dem die Kamera folgt, wird das ganze Haus durchscheinend. Braucht die neue Grafik-Engine"><span>Durchscheinende Häuser</span><input type="checkbox" id="through"></label>
+      <label class="row" title="Im Einsatz füllt die Stadt die ganze Breite des Fensters. Aus: 4:3 wie im Original. Braucht die neue Grafik-Engine"><span>Breitbild</span><input type="checkbox" id="wide"></label>
+      <label class="row" title="Nur ohne die neue Grafik-Engine"><span>Doppelte Auflösung im Einsatz</span><input type="checkbox" id="double"></label>
+      <label class="row"><span>Bild weich vergrößern</span><input type="checkbox" id="smooth"></label>
+      <label class="row" title="Zeigt im Einsatz an jedem Ziel, was damit zu tun ist: eliminieren, überzeugen, bergen, beschützen … Braucht das moderne HUD"><span>Hinweise anzeigen</span><input type="checkbox" id="hints"></label>
+      <label class="row" title="Zeigt im Einsatz unten rechts die Bilder je Sekunde"><span>Bildrate anzeigen</span><input type="checkbox" id="counter"></label>
+      <p class="hint">Die Balken zeigen, wie viel Rechenleistung eine Option kostet. Die Bildrate ändert das Spieltempo nicht. Bildrate, Engine und doppelte Auflösung brauchen das moderne HUD.</p>
     </div>
   </section>
   <section id="controls" hidden>
@@ -77,11 +91,14 @@ SPDX-License-Identifier: GPL-3.0-only
   <p id="error" role="alert"></p>
 </main>
 <div id="game" hidden><canvas></canvas>
+  <canvas id="marks"></canvas>
   <div id="hud" class="hud" hidden>
     <div class="crowd" hidden></div>
     <div class="arms" hidden></div>
     <div class="agents"></div>
     <div class="thermal"></div>
+    <div class="turn left" data-hold="turnRight"><svg viewBox="0 0 24 24"><path d="M5 9a8 8 0 1 1-1 5M4 4v6h6"/></svg></div>
+    <div class="turn right" data-hold="turnLeft"><svg viewBox="0 0 24 24"><path d="M19 9a8 8 0 1 0 1 5M20 4v6h-6"/></svg></div>
     <canvas class="hearts"></canvas>
     <canvas class="map"></canvas><canvas class="marks"></canvas>
     <svg class="frame" viewBox="0 0 136 124"><path d="M1 123V2H106L132 28V123Z"/><path class="corner" d="M1 15V2H14M120 123H132V111M1 111V123H14"/></svg>
@@ -112,6 +129,7 @@ SPDX-License-Identifier: GPL-3.0-only
     <div class="ends"><button id="resume">Weiter</button><button id="quit">Spiel beenden</button></div>
   </div>
   <div id="quicknote" role="status"></div>
+  <div id="meter" hidden></div>
   <p>Spiel wird gestartet …</p></div>
 <script src="lang.js"></script>
 <script src="city.js"></script>
@@ -123,6 +141,7 @@ SPDX-License-Identifier: GPL-3.0-only
 <script src="film.js"></script>
 <script src="desk.js"></script>
 <script src="engine.js"></script>
+<script src="hints.js"></script>
 <script src="game.js"></script>
 <script src="main.js"></script>
 </body>

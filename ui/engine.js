@@ -5,13 +5,17 @@
 // will (core/src/record.rs). Damit gibt es Kanten ohne Treppen in voller Auflösung, Texturen in vierfacher Größe mit Relief,
 // stufenlose Helligkeit statt der 64 Zeilen der Palette und Lichter, die über ihren Rand hinaus scheinen.
 function Engine(gl) {
-  const PAGES = 64, SIDE = 256, STRIDE = 24, PALETTE = 2, FIRST = 3, SCENE = 6, GLOW = 7, SOFT = 8, DEPTH = 10, SUN = 11, LIGHT = 12, AIR = 14;
+  const PAGES = 64, SIDE = 256, STRIDE = 24, PALETTE = 2, FIRST = 3, SCENE = 6, GLOW = 7, SOFT = 8, DEPTH = 10, SUN = 11, LIGHT = 12, AIR = 14, WIDE = 16;
   const GHOST = 8, DARKEN = 32, THIN = 1, MOVING = 1, FIRE = 2, HOUSE = 4, LABEL = 5, NOWHERE = -32768, LIGHTS = 24, SUN_SIDE = 2048;
-  // Was die Grafikqualität ausmacht: Kantenglättung, höchstens so viele Zeilen, Proben für Ecken und Schattenrand, Schritte einer
-  // Spiegelung und wievielmal gröber als das Bild das Wetter gerechnet wird
-  const QUALITY = [{ samples: 0, rows: 900, corners: 6, edge: 4, steps: 12, coarse: 3 }, { samples: 2, rows: 1440, corners: 9, edge: 6, steps: 20, coarse: 3 }, { samples: 4, rows: 1e9, corners: 10, edge: 8, steps: 24, coarse: 3 }];
+  // Wie fein Schatten und Spiegelungen sind: Proben für Ecken und Schattenrand, Schritte einer Spiegelung und wievielmal gröber als
+  // das Bild das Wetter gerechnet wird
+  const QUALITY = [{ corners: 6, edge: 4, steps: 12, coarse: 3 }, { corners: 9, edge: 6, steps: 20, coarse: 3 }, { corners: 10, edge: 8, steps: 24, coarse: 3 }];
+  // Licht über den Wertebereich eines Bilds hinaus; fehlt das der Grafikkarte, bleibt es beim einfachen
+  const floats = !!gl.getExtension('EXT_color_buffer_float');
   const RAIN = 1, THERMAL = 2;
-  const HEAD = '#version 300 es\nprecision highp float; precision highp int; precision highp usampler2D; precision highp usampler2DArray; precision highp sampler2DShadow;\n';
+  // look0: Nachschlagen ohne Ableitung. Mit `texture` rechnet Direct3D in Verzweigungen und Schleifen immer alles durch, auch was
+  // gar nicht gebraucht wird; eine Spiegelung kostet dann auch da, wo nichts nass ist
+  const HEAD = '#version 300 es\nprecision highp float; precision highp int; precision highp usampler2D; precision highp usampler2DArray; precision highp sampler2DShadow;\n#define look0(s, p) textureLod(s, p, 0.)\n';
   // Vom Bildpunkt (`wide` mal 480, im Original 640) mit Tiefe zum Ort auf der Karte und zurück; siehe core/src/space.rs
   const SPACE = `
     uniform vec3 eye; uniform vec4 turn; uniform vec4 view; uniform float broad;
@@ -72,7 +76,7 @@ function Engine(gl) {
     in vec2 uv; in float light; flat in uvec4 kind; flat in vec4 bounds;
     uniform usampler2DArray one, two, four; uniform sampler2D palette;
     // Ein Haus, das jemanden verdeckt: wie weit es schon durchscheint und wie tief der Verdeckte steht
-    uniform float open, behind; uniform bool solid;
+    uniform float open, behind; uniform bool solid, calm;
     // Nur was davor liegt, scheint durch
     float gone() { return open * smoothstep(0., 160., behind - (gl_FragCoord.z * 2. - 1.) * 16384.); }
     // Der Rand der Fläche als feine Linie: So bleibt das Haus als Gitter stehen
@@ -120,6 +124,13 @@ function Engine(gl) {
       vec4 c = vec4(0);
       float cover = 0.;
       if (!has(TEXTURED)) { c = known(kind.z); cover = 1.; }
+      else if (step > 1. && calm) {
+        // Verkleinert: jeden Bildpunkt der Textur mitnehmen, der hineinfällt, sonst flimmern Gitter und Pflaster
+        ivec2 n = ivec2(clamp(ceil(vec2(length(dx), length(dy))) + 1., 2., 6.)), box0 = ivec2(bounds.xy), box1 = ivec2(bounds.zw) - 1;
+        float part = 1. / float(n.x * n.y);
+        for (int i = 0; i < n.x; i++) for (int j = 0; j < n.y; j++)
+          add(ivec2(floor(uv + dx * ((float(i) + .5) / float(n.x) - .5) + dy * ((float(j) + .5) / float(n.y) - .5))), ivec4(box0, box1), 0, part, c, cover);
+      }
       else if (step > 1.) for (int i = 0; i < 4; i++) look(uv + dx * (float(i & 1) * .5 - .25) + dy * (float(i >> 1) * .5 - .25), 0, .25, c, cover);
       else {
         int level = step > .6 ? 0 : step > .3 ? 1 : 2;
@@ -167,9 +178,15 @@ function Engine(gl) {
   const blur = link(FULL, `
     in vec2 at; uniform sampler2D from; uniform vec2 way; out vec4 colour;
     void main() {
-      colour = texture(from, at) * .204;
-      colour += (texture(from, at + way * 1.41) + texture(from, at - way * 1.41)) * .304;
-      colour += (texture(from, at + way * 3.29) + texture(from, at - way * 3.29)) * .094;
+      colour = look0(from, at) * .204;
+      colour += (look0(from, at + way * 1.41) + look0(from, at - way * 1.41)) * .304;
+      colour += (look0(from, at + way * 3.29) + look0(from, at - way * 3.29)) * .094;
+    }`);
+  // Weiter Schein: verkleinert und wieder vergrößert, mit jedem Schritt doppelt so breit
+  const spread = link(FULL, `
+    in vec2 at; uniform sampler2D from; uniform vec2 way; uniform float part; out vec4 colour;
+    void main() {
+      colour = (look0(from, at + way) + look0(from, at - way) + look0(from, at + vec2(way.x, -way.y)) + look0(from, at + vec2(-way.x, way.y))) * .25 * part;
     }`);
   // Die Sonne sieht die Häuser aus dem Modell der Stadt und alles, was sich bewegt, so wie es im Bild steht
   const houses = link(SPACE + 'layout(location=0) in vec3 at; void main() { gl_Position = vec4(seen(at), 1); }', 'void main() {}');
@@ -183,22 +200,22 @@ function Engine(gl) {
   // Halb so fein wie das Bild: Licht von Lampen und Feuer (Farbe) und wie frei ein Punkt liegt (Deckung)
   const light = link(FULL, SPACE + `
     in vec2 at; uniform sampler2D depth; uniform vec4 lamps[${LIGHTS * 2}]; uniform int count, corners; out vec4 colour;
-    vec3 point(vec2 q) { return place(vec2(q.x, 1. - q.y) * vec2(broad, 480), (texture(depth, q).r * 2. - 1.) * 16384.); }
+    vec3 point(vec2 q) { return place(vec2(q.x, 1. - q.y) * vec2(broad, 480), (look0(depth, q).r * 2. - 1.) * 16384.); }
     void main() {
-      if (texture(depth, at).r > .999) { colour = vec4(0, 0, 0, 1); return; }
+      if (look0(depth, at).r > .999) { colour = vec4(0, 0, 0, 1); return; }
       vec2 one = 1. / vec2(textureSize(depth, 0));
       vec3 p = point(at), l = p - point(at - vec2(one.x, 0)), r = point(at + vec2(one.x, 0)) - p, d = p - point(at - vec2(0, one.y)), u = point(at + vec2(0, one.y)) - p;
       vec3 n = normalize(cross(dot(l, l) < dot(r, r) ? l : r, dot(d, d) < dot(u, u) ? d : u)), back = place(vec2(320, 240), -4000.) - place(vec2(320, 240), 0.);
       if (dot(n, back) < 0.) n = -n;
       // Figuren stehen flach in einer einzigen Tiefe: keine Ecken, und das Licht fällt von allen Seiten auf sie
-      float deep = texture(depth, at).r;
-      bool figure = (texture(depth, at + vec2(one.x, 0)).r == deep || texture(depth, at - vec2(one.x, 0)).r == deep) && (texture(depth, at + vec2(0, one.y)).r == deep || texture(depth, at - vec2(0, one.y)).r == deep);
+      float deep = look0(depth, at).r;
+      bool figure = (look0(depth, at + vec2(one.x, 0)).r == deep || look0(depth, at - vec2(one.x, 0)).r == deep) && (look0(depth, at + vec2(0, one.y)).r == deep || look0(depth, at - vec2(0, one.y)).r == deep);
       // Was ringsum über die Fläche ragt, nimmt ihr Licht
       float closed = 0., wide = clamp(150. * view.z / 480., .012, .14), first = fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)))) * 6.283;
       for (int i = 0; i < corners && !figure; i++) {
         float a = first + float(i) * 2.4, far = sqrt((float(i) + .5) / float(corners)) * wide;
         vec2 q = at + vec2(cos(a) * .75, sin(a)) * far;
-        if (texture(depth, q).r > .999) continue;
+        if (look0(depth, q).r > .999) continue;
         vec3 v = point(q) - p;
         float apart = length(v);
         closed += max(dot(n, v) / max(apart, 1.) - .12, 0.) * smoothstep(420., 90., apart);
@@ -219,8 +236,8 @@ function Engine(gl) {
     float cloud(vec2 p) { return soft2(p) * .55 + soft2(p * 2.1 + 7.3) * .3 + soft2(p * 4.3 + 1.7) * .15; }`;
   // Das Wetter: was sich in nassem Boden spiegelt und der Schein der Lampen im Nebel (Farbe), und wie nass es ist (Deckung)
   const air = link(FULL, SPACE + NOISE + `
-    in vec2 at; uniform sampler2D depth, scene, glow; uniform vec4 lamps[${LIGHTS * 2}]; uniform int count, steps; uniform float time; uniform bool rain; out vec4 colour;
-    float deepAt(vec2 q) { return texture(depth, q).r; }
+    in vec2 at; uniform sampler2D depth, scene, glow; uniform vec4 lamps[${LIGHTS * 2}]; uniform int count, steps; uniform float time; uniform bool rain, fog, wetness, calm; out vec4 colour;
+    float deepAt(vec2 q) { return look0(depth, q).r; }
     vec3 point(vec2 q) { return place(vec2(q.x, 1. - q.y) * vec2(broad, 480), (deepAt(q) * 2. - 1.) * 16384.); }
     // Wie weit eine Stelle hinter dem liegt, was dort im Bild steht
     float past(vec3 q) { float there = deepAt(q.xy); return there < .999 ? q.z - (there * 2. - 1.) * 16384. : -1.; }
@@ -229,26 +246,28 @@ function Engine(gl) {
       vec2 one = 1. / vec2(textureSize(depth, 0));
       vec3 p = point(at), back = normalize(place(vec2(320, 240), -4000.) - place(vec2(320, 240), 0.)), sum = vec3(0);
       // Lampen im Dunst, wenn nichts davor steht
-      for (int i = 0; i < count; i++) {
+      for (int i = 0; i < count && fog; i++) {
         vec4 lamp = lamps[i * 2];
         vec3 v = lamp.xyz - p;
         float before = dot(v, back), apart = length(v - back * before) / (lamp.w * .34), k = max(1. - apart * apart, 0.);
         sum += min(lamps[i * 2 + 1].rgb, vec3(1.6)) * k * k * k * .13 * smoothstep(-120., 60., before);
       }
       float wet = 0.;
-      if (deep < .999) {
+      if (wetness && deep < .999) {
         vec3 l = p - point(at - vec2(one.x, 0)), r = point(at + vec2(one.x, 0)) - p, d = p - point(at - vec2(0, one.y)), u = point(at + vec2(0, one.y)) - p;
         vec3 n = normalize(cross(dot(l, l) < dot(r, r) ? l : r, dot(d, d) < dot(u, u) ? d : u));
         bool figure = (deepAt(at + vec2(one.x, 0)) == deep || deepAt(at - vec2(one.x, 0)) == deep) && (deepAt(at + vec2(0, one.y)) == deep || deepAt(at - vec2(0, one.y)) == deep);
-        wet = figure || texture(scene, at).a > .4 ? 0. : smoothstep(.93, .985, abs(n.y));
+        wet = figure || look0(scene, at).a > .4 ? 0. : smoothstep(.93, .985, abs(n.y));
         if (wet > 0.) {
           // Gras und Erde schlucken das Wasser
-          vec3 ground = texture(scene, at).rgb;
+          vec3 ground = look0(scene, at).rgb;
           wet *= 1. - .85 * smoothstep(.0, .035, ground.g - max(ground.r, ground.b));
           float puddle = smoothstep(.47, .6, cloud(p.xz / 330.));
           wet *= rain ? mix(.35, .75, puddle) : mix(.05, .4, puddle);
           vec2 rough = (vec2(soft2(p.xz / 9.), soft2(p.zx / 9. + 40.)) - .5) * mix(.16, .035, puddle);
           if (rain) rough += (vec2(soft2(p.xz / 14. + time * 5.), soft2(p.zx / 14. - time * 4.)) - .5) * .09;
+          // Aus der Ferne ist das Rauschen feiner als das Bild und würde nur körnig
+          if (calm) rough *= clamp(4. * view.z * gl_FragCoord.y / (480. * at.y), .12, 1.);
           vec3 way = normalize(vec3(-back.x + rough.x, back.y, -back.z + rough.y)), seen = vec3(0);
           float jitter = fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)))), old = 0., hit = 0.;
           for (int i = 0; i < steps; i++) {
@@ -269,7 +288,7 @@ function Engine(gl) {
               if (behind < 36.) {
                 vec2 rim = smoothstep(vec2(0), vec2(.06), .5 - abs(q.xy - .5));
                 hit = rim.x * rim.y * smoothstep(2600., 1500., end) * smoothstep(36., 20., behind);
-                seen = texture(scene, q.xy).rgb + texture(glow, q.xy).rgb * 1.2;
+                seen = look0(scene, q.xy).rgb + look0(glow, q.xy).rgb * 1.2;
                 break;
               }
             }
@@ -287,7 +306,7 @@ function Engine(gl) {
       colour = vec4(sum, wet);
     }`);
   const finish = link(FULL, SPACE + NOISE + `
-    in vec2 at; uniform sampler2D scene, soft, glow, depth, light, air; uniform sampler2DShadow shadow; uniform float gamma, time; uniform bool lit, weather; uniform int edge; out vec4 colour;
+    in vec2 at; uniform sampler2D scene, soft, glow, depth, light, air, far; uniform sampler2DShadow shadow; uniform float gamma, time; uniform bool lit, weather, fog, strong, calm; uniform int edge; out vec4 colour;
     // Anteil Sonne, mit weichem Rand
     float sunny(vec3 p) {
       vec3 q = seen(p + sun * 14.) * .5 + .5;
@@ -295,37 +314,54 @@ function Engine(gl) {
       float sum = 0., first = fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)))) * 6.283;
       for (int i = 0; i < edge; i++) {
         float a = first + float(i) * 2.4;
-        sum += texture(shadow, q + vec3(vec2(cos(a), sin(a)) * sqrt((float(i) + .5) / float(edge)) * 9. / around.w, 0));
+        sum += look0(shadow, q + vec3(vec2(cos(a), sin(a)) * sqrt((float(i) + .5) / float(edge)) * 9. / around.w, 0));
       }
       return sum / float(edge);
     }
     void main() {
-      vec3 c = texture(scene, at).rgb, g = texture(soft, at).rgb;
-      float deep = texture(depth, at).r;
+      vec3 c = look0(scene, at).rgb, g = look0(soft, at).rgb;
+      float deep = look0(depth, at).r;
       if (lit && deep < .999) {
-        vec4 near = texture(light, at);
+        vec4 near = look0(light, at);
         vec3 lamps = near.rgb * 4.;
-        float open = sunny(place(vec2(at.x, 1. - at.y) * vec2(broad, 480), (deep * 2. - 1.) * 16384.)), strong = min(max(lamps.r, max(lamps.g, lamps.b)), 1.);
+        float open = sunny(place(vec2(at.x, 1. - at.y) * vec2(broad, 480), (deep * 2. - 1.) * 16384.)), bright = min(max(lamps.r, max(lamps.g, lamps.b)), 1.);
         // Was selbst leuchtet, wird nicht dunkler; im Schein einer Lampe verblasst der Schatten
         // Schein und Rauch liegen davor: Ihr Anteil am Bild bleibt, wie er ist
-        vec4 own = texture(glow, at);
+        vec4 own = look0(glow, at);
         vec3 rest = max(c - own.rgb, 0.);
-        c = own.rgb + rest * mix(mix(.64, 1.12, mix(open, 1., strong * .6)) * near.a * (1. + lamps * .6), vec3(1), own.a);
+        c = own.rgb + rest * mix(mix(.64, 1.12, mix(open, 1., bright * .6)) * near.a * (1. + lamps * .6), vec3(1), own.a);
       }
       if (weather) {
-        vec4 near = texture(air, at);
+        vec4 near = look0(air, at);
         c = c * (1. - near.a * .38) + near.rgb;
+      }
+      if (fog || calm) {
         // Ganz hinten ist nichts gemalt; Zahlen über Figuren haben auch keine Tiefe, stehen aber vor dem Nebel
         bool nothing = deep > .99999;
         if (nothing || deep < .999) {
           float far = (min(deep, .9) * 2. - 1.) * 16384.;
           vec3 p = place(vec2(at.x, 1. - at.y) * vec2(broad, 480), far);
-          float drift = nothing ? .45 : cloud(p.xz / 1500. + vec2(time * .021, time * .013));
-          float thick = nothing ? 1. : 1. - exp(-max(far + 900., 0.) / 5200. * (.55 + drift * .9) * exp(-max(p.y - eye.y, 0.) / 1100.));
-          c = mix(c, vec3(.062, .072, .1) * (.75 + drift * .5), thick * (1. - texture(glow, at).a * .5));
+          // Die Karte endet nicht mit einer Kante, sondern verliert sich
+          vec2 rim = min(p.xz, 32768. - p.xz);
+          float end = calm && !nothing ? 1. - smoothstep(0., 620., min(rim.x, rim.y)) : 0.;
+          if (!fog) c *= 1. - end;
+          else {
+            float drift = nothing ? .45 : mix(cloud(p.xz / 1500. + vec2(time * .021, time * .013)), .45, end);
+            float thick = nothing ? 1. : 1. - exp(-max(far + 900., 0.) / 5200. * (.55 + drift * .9) * exp(-max(p.y - eye.y, 0.) / 1100.));
+            thick = mix(thick, 1., end);
+            c = mix(c, vec3(.062, .072, .1) * (.75 + drift * .5), thick * (1. - look0(glow, at).a * .5 * (1. - end)));
+          }
         }
       }
-      colour = vec4(pow(c + g * (1. - c * .6) * .85, vec3(gamma)), 1);
+      if (!strong) { colour = vec4(pow(c + g * (1. - c * .6) * .85, vec3(gamma)), 1); return; }
+      // Kräftiges Licht: Der Schein reicht weit, Dunkles hebt sich ab, und Helles läuft sanft statt hart ins Weiße
+      c += g * (1. - min(c, 1.) * .35) * .8 + look0(far, at).rgb * .42;
+      c *= 1. + .55 * exp(-dot(c, vec3(.3, .59, .11)) / .1);
+      float most = max(c.r, max(c.g, c.b)), rolled = most < .7 ? most : .7 + .3 * (1. - exp((.7 - most) / .3));
+      c = mix(c * rolled / max(most, .001), vec3(rolled), smoothstep(1., 3., most) * .6);
+      // Ein Hauch Rauschen, damit dunkle Verläufe keine Stufen zeigen
+      float noise = fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584))));
+      colour = vec4(pow(c, vec3(gamma)) + (noise - .5) / 255., 1);
     }`);
 
   function texture(unit, target, filter) {
@@ -343,7 +379,7 @@ function Engine(gl) {
   units(scene, { palette: PALETTE, one: FIRST, two: FIRST + 1, four: FIRST + 2 });
   units(finish, { scene: SCENE, soft: SOFT, glow: GLOW, depth: DEPTH, light: LIGHT, shadow: SUN });
   units(light, { depth: DEPTH });
-  units(finish, { air: AIR });
+  units(finish, { air: AIR, far: WIDE });
   units(air, { depth: DEPTH, scene: SCENE, glow: GLOW });
 
   const corners = gl.createVertexArray(), none = gl.createVertexArray(), buffer = gl.createBuffer(), growing = gl.createFramebuffer();
@@ -387,24 +423,25 @@ function Engine(gl) {
   }
 
   // --- Flächen, in die wir zeichnen ---
-  let width = 0, height = 0, targets = null, count = 0, made = null;
-  function target(unit, w, h) {
+  let targets = null, count = 0, made = null;
+  function target(unit, w, h, format = gl.RGBA8) {
     const t = texture(unit, gl.TEXTURE_2D, gl.LINEAR), f = gl.createFramebuffer();
-    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, format, w, h);
     gl.bindFramebuffer(gl.FRAMEBUFFER, f);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
     return { t, f, w, h };
   }
-  function size(w, h, quality) {
-    if (w === width && h === height && quality === made) return;
-    [width, height, made] = [w, h, quality];
+  function size(w, h, quality, wanted, strong) {
+    const what = `${w} ${h} ${quality.coarse} ${wanted} ${strong}`;
+    if (what === made) return;
+    made = what;
     if (targets) {
       for (const r of targets.many) gl.deleteRenderbuffer(r);
       gl.deleteFramebuffer(targets.draw);
       gl.deleteFramebuffer(targets.mask);
-      for (const t of [targets.scene, targets.glow, targets.soft, targets.other, targets.depth, targets.light, targets.spare, targets.air, targets.wind]) { gl.deleteTexture(t.t); gl.deleteFramebuffer(t.f); }
+      for (const t of [targets.scene, targets.glow, targets.soft, targets.other, targets.depth, targets.light, targets.spare, targets.air, targets.wind, ...targets.wide]) { gl.deleteTexture(t.t); gl.deleteFramebuffer(t.f); }
     }
-    const draw = gl.createFramebuffer(), samples = Math.min(quality.samples, gl.getParameter(gl.MAX_SAMPLES));
+    const draw = gl.createFramebuffer(), samples = Math.min(wanted, gl.getParameter(gl.MAX_SAMPLES)), deep = strong ? gl.RGBA16F : gl.RGBA8;
     gl.bindFramebuffer(gl.FRAMEBUFFER, draw);
     const many = [0, 1].map(i => {
       const r = gl.createRenderbuffer();
@@ -424,7 +461,8 @@ function Engine(gl) {
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth.t, 0);
     const mask = gl.createFramebuffer();
     const small = [Math.max(w >> 2, 1), Math.max(h >> 2, 1)], coarse = [w, h].map(n => Math.max(Math.round(n / quality.coarse), 1));
-    targets = { draw, many, mask, scene: target(SCENE, w, h), glow: target(GLOW, w, h), soft: target(SOFT, ...small), other: target(SOFT + 1, ...small), depth, light: target(LIGHT, ...half), spare: target(LIGHT + 1, ...half), air: target(AIR, ...coarse), wind: target(AIR + 1, ...coarse) };
+    targets = { draw, many, mask, scene: target(SCENE, w, h), glow: target(GLOW, w, h), soft: target(SOFT, ...small, deep), other: target(SOFT + 1, ...small, deep), depth, light: target(LIGHT, ...half, deep), spare: target(LIGHT + 1, ...half, deep), air: target(AIR, ...coarse, deep), wind: target(AIR + 1, ...coarse, deep),
+      wide: strong ? [1, 2, 3, 4].map(i => target(WIDE + i - 1, Math.max(small[0] >> i, 1), Math.max(small[1] >> i, 1), deep)) : [] };
     gl.bindFramebuffer(gl.FRAMEBUFFER, mask);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, targets.scene.t, 0);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth.t, 0);
@@ -551,11 +589,11 @@ function Engine(gl) {
     gl.disable(gl.DEPTH_TEST);
   }
 
-  /** Zeichnet in voller Größe `full` mal `high`; `look`: gamma, shadows, weather und quality aus den Einstellungen. */
+  /** Zeichnet in voller Größe `full` mal `high`; `look`: was in den Grafikeinstellungen steht. */
   function draw(full, high, look) {
-    const lit = look.shadows && !!space, weather = look.weather && !!space && !(space[11] & THERMAL), deep = lit || weather, quality = QUALITY[look.quality];
-    const less = Math.min(quality.rows / high, 1), w = Math.max(Math.round(full * less), 1), h = Math.max(Math.round(high * less), 1), time = performance.now() / 1000 % 3600;
-    size(w, h, quality);
+    const clear = !!space && !(space[11] & THERMAL), lit = look.shadows && !!space, fog = look.fog && clear, wet = look.wet && clear, weather = fog || wet, calm = look.calm && !!space, strong = look.strong && floats;
+    const deep = lit || weather || calm, quality = QUALITY[look.quality], less = look.resolution / 100, w = Math.max(Math.round(full * less), 1), h = Math.max(Math.round(high * less), 1), time = performance.now() / 1000 % 3600;
+    size(w, h, quality, look.samples, strong);
     gl.disable(gl.BLEND);
     if (lit) shadows();
     const { draw, scene: flat, glow, soft, other } = targets;
@@ -570,6 +608,7 @@ function Engine(gl) {
     gl.useProgram(scene.p);
     gl.uniform1f(scene.at.wide, broad);
     gl.uniform1i(scene.at.solid, 0);
+    gl.uniform1i(scene.at.calm, look.calm);
     gl.uniform1f(scene.at.open, 0);
     gl.bindVertexArray(corners);
     // Die Reihenfolge gibt das Spiel vor; die Tiefe merken wir uns nur
@@ -633,24 +672,26 @@ function Engine(gl) {
     }
     if (weather) {
       const { air: near, wind } = targets;
-      gl.bindFramebuffer(gl.FRAMEBUFFER, targets.mask);
-      gl.viewport(0, 0, w, h);
-      gl.colorMask(false, false, false, true);
-      gl.clear(gl.COLOR_BUFFER_BIT);
-      gl.enable(gl.DEPTH_TEST);
-      gl.depthFunc(gl.LEQUAL);
-      gl.depthMask(false);
-      gl.enable(gl.POLYGON_OFFSET_FILL);
-      gl.polygonOffset(-2, -8);
-      gl.useProgram(riders.p);
-      gl.uniform1f(riders.at.wide, broad);
-      gl.bindVertexArray(corners);
-      gl.drawArrays(gl.TRIANGLES, 0, count);
-      gl.bindVertexArray(none);
-      gl.disable(gl.POLYGON_OFFSET_FILL);
-      gl.disable(gl.DEPTH_TEST);
-      gl.depthMask(true);
-      gl.colorMask(true, true, true, true);
+      if (wet) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, targets.mask);
+        gl.viewport(0, 0, w, h);
+        gl.colorMask(false, false, false, true);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.enable(gl.DEPTH_TEST);
+        gl.depthFunc(gl.LEQUAL);
+        gl.depthMask(false);
+        gl.enable(gl.POLYGON_OFFSET_FILL);
+        gl.polygonOffset(-2, -8);
+        gl.useProgram(riders.p);
+        gl.uniform1f(riders.at.wide, broad);
+        gl.bindVertexArray(corners);
+        gl.drawArrays(gl.TRIANGLES, 0, count);
+        gl.bindVertexArray(none);
+        gl.disable(gl.POLYGON_OFFSET_FILL);
+        gl.disable(gl.DEPTH_TEST);
+        gl.depthMask(true);
+        gl.colorMask(true, true, true, true);
+      }
       gl.viewport(0, 0, near.w, near.h);
       gl.bindFramebuffer(gl.FRAMEBUFFER, near.f);
       know(air);
@@ -659,8 +700,11 @@ function Engine(gl) {
       gl.uniform1i(air.at.steps, quality.steps);
       gl.uniform1f(air.at.time, time);
       gl.uniform1i(air.at.rain, space[11] & RAIN);
+      gl.uniform1i(air.at.fog, fog);
+      gl.uniform1i(air.at.wetness, wet);
+      gl.uniform1i(air.at.calm, calm);
       whole();
-      smooth(near, wind, AIR, .6);
+      smooth(near, wind, AIR, calm ? .9 : .6);
     }
     gl.useProgram(blur.p);
     gl.viewport(0, 0, soft.w, soft.h);
@@ -672,12 +716,32 @@ function Engine(gl) {
       gl.uniform2f(blur.at.way, x * wide / soft.w, y * wide / soft.h);
       whole();
     }
+    if (strong) {
+      gl.useProgram(spread.p);
+      const step = (unit, from, to, part) => {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, to.f);
+        gl.viewport(0, 0, to.w, to.h);
+        gl.uniform1i(spread.at.from, unit);
+        gl.uniform2f(spread.at.way, 1 / from.w, 1 / from.h);
+        gl.uniform1f(spread.at.part, part);
+        whole();
+      };
+      const all = targets.wide;
+      all.forEach((to, i) => step(i ? WIDE + i - 1 : SOFT, i ? all[i - 1] : soft, to, 1));
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE);
+      for (let i = all.length - 1; i; i--) step(WIDE + i, all[i], all[i - 1], .8);
+      gl.disable(gl.BLEND);
+    }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, full, high);
     if (deep) know(finish);
     gl.useProgram(finish.p);
     gl.uniform1i(finish.at.lit, lit);
     gl.uniform1i(finish.at.weather, weather);
+    gl.uniform1i(finish.at.fog, fog);
+    gl.uniform1i(finish.at.strong, strong);
+    gl.uniform1i(finish.at.calm, calm);
     gl.uniform1i(finish.at.edge, quality.edge);
     gl.uniform1f(finish.at.time, time);
     gl.uniform1f(finish.at.gamma, look.gamma);

@@ -12,6 +12,7 @@ pub mod fm;
 pub mod fpu;
 pub mod game;
 pub mod goal;
+pub mod hint;
 pub mod hud;
 pub mod le;
 pub mod machine;

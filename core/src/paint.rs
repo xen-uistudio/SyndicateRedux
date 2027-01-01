@@ -44,7 +44,7 @@ struct Pose { kind: u32, at: [i32; 3] }
 
 /// Wo beim Malen alles steht.
 #[derive(Clone, Default)]
-pub struct Poses { camera: [i32; 4], scale: i32, things: Vec<Pose>, matrices: Vec<i32> }
+pub struct Poses { camera: [i32; 4], eye: i32, scale: i32, things: Vec<Pose>, matrices: Vec<i32> }
 
 fn int(c: &Cpu, a: u32) -> i32 { c.peek(a) as i32 }
 impl Poses {
@@ -53,7 +53,7 @@ impl Poses {
         // Die kleinen Dinge zählt das Spiel rückwärts
         let all = (0..game::THING_COUNT).map(|i| things + i * game::THING_SIZE).chain((1..game::SMALL_THING_COUNT).map(|i| small.wrapping_sub(i * game::SMALL_THING_SIZE)));
         Poses {
-            camera: game::CAMERA.map(|a| int(c, a)), scale: (c.peek(game::SCALE) & 0xffff) as i32,
+            camera: game::CAMERA.map(|a| int(c, a)), eye: int(c, game::EYE_HEIGHT), scale: (c.peek(game::SCALE) & 0xffff) as i32,
             things: all.map(|t| Pose { kind: c.peek(t + 8) & 0xffff | (c.peek(t + 0x16) & 0xffff) << 16, at: [0x18, 0x1c, 0x20].map(|o| int(c, t + o)) }).collect(),
             matrices: (0..game::MATRIX_COUNT * 9).map(|i| int(c, game::MATRICES + i * 4)).collect(),
         }
@@ -173,6 +173,9 @@ impl Painter {
         Some((record.vertices, record.space.pack(&self.c, &s.picked, FINE as f32)))
     }
 
+    /// Was mit wem zu tun ist, passend zum eben gemalten Bild; siehe `hint::pack`.
+    pub fn hints(&mut self, width: u32) -> Vec<u8> { crate::hint::pack(&mut self.c, self.factor as f32, width) }
+
     /// Stellt den Stand des Spiels her und richtet seinen Code auf ein so viel größeres Bild ein.
     fn prepare(&mut self, s: &Scene, factor: usize) {
         self.restore();
@@ -243,6 +246,7 @@ impl Painter {
             let v = if b.wrapping_sub(a).unsigned_abs() > limit { b } else { mix(a, b) };
             c.wr32(at, v.wrapping_sub(own) as u32);
         }
+        if after.eye.wrapping_sub(before.eye).unsigned_abs() < 512 { c.wr32(game::EYE_HEIGHT, mix(before.eye, after.eye) as u32); }
         c.wr16(game::SCALE, mix(before.scale, after.scale) as u16);
         let (things, small) = (c.peek(game::THINGS), c.peek(game::SMALL_THINGS));
         for (i, (a, b)) in before.things.iter().zip(&after.things).enumerate() {

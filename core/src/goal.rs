@@ -2,20 +2,31 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Auftragsziele: Wer eliminiert werden soll, gilt auch als erledigt, wenn der Spieler ihn überzeugt hat. Das Original kennt
 //! solche Ziele („neutralisieren“), benutzt sie aber nur in wenigen Missionen; in den anderen ließ sich der Einsatz dann nicht
-//! mehr beenden. Geändert wird nur, was zum Erfolg führt: Stirbt jemand, der leben soll, bleibt es beim Original.
+//! mehr beenden. Stirbt jemand, der leben soll, bleibt es beim Original. Bei der Kirche ließ es den Einsatz scheitern, wenn man
+//! den Saboteur überzeugte statt tötete, und stürzte dabei ab: Die Meldung dazu hat eine Nummer, die es nicht gibt.
 
 use crate::{cpu::*, game};
 
 /// Arten von Zielen: eine Person oder eine ganze Gruppe tot, dazu die mit „oder überzeugt“.
-const DEAD: u16 = 1;
-const GROUP_DEAD: u16 = 2;
-const HANDLED: u16 = 17;
-const GROUP_HANDLED: u16 = 19;
+pub const DEAD: u16 = 1;
+pub const GROUP_DEAD: u16 = 2;
+pub const HANDLED: u16 = 17;
+pub const GROUP_HANDLED: u16 = 19;
+pub const PERSUADED: u16 = 9;
+/// Ein Treffen; das prüft das Original nie, es bleibt also offen.
+const NEVER: u16 = 4;
 
 /// Bevor das Spiel ein Ziel prüft: Ziel in ESI, seine Art in AX.
 pub fn check(c: &mut Cpu) {
-    if c.peek(c.r[ESP] + 24) != game::GOAL_SUCCESS { return; }
     let target = c.rd16(c.r[ESI] + 10);
+    let from = c.peek(c.r[ESP] + 24);
+    if from == game::GOAL_FAILURE && c.r[EAX] as u16 == PERSUADED {
+        // Wer sterben soll, darf auch überzeugt werden
+        let mission = c.rd16(c.r[ESP] + 28 + 0x10) as u32;
+        if all(c, mission).into_iter().any(|g| c.rd16(g + 6) == DEAD && c.rd16(g + 10) == target) { c.r[EAX] = c.r[EAX] & !0xffff | NEVER as u32; }
+        return;
+    }
+    if from != game::GOAL_SUCCESS { return; }
     let handled = match c.r[EAX] as u16 {
         DEAD if persuaded(c, target) => HANDLED,
         GROUP_DEAD if members(c, target).into_iter().any(|t| persuaded(c, t)) => GROUP_HANDLED,
@@ -31,10 +42,23 @@ pub fn nearest(c: &mut Cpu) {
     if members(c, group).into_iter().any(|t| persuaded(c, t)) { c.r[EBX] = 1; }
 }
 
-fn at(c: &Cpu, thing: u16) -> u32 { c.peek(game::THINGS) + thing as u32 * game::THING_SIZE }
+/// Die Ziele eines Auftrags, die zum Erfolg führen.
+pub fn all(c: &mut Cpu, mission: u32) -> Vec<u32> {
+    let goals = c.rd32(game::GOALS);
+    let mut next = c.rd16(game::FIRST_GOAL + 76 * mission) as u32;
+    let mut found = vec![];
+    while next != 0 && found.len() < 100 {
+        let goal = goals + 32 * next;
+        found.push(goal);
+        next = c.rd16(goal) as u32;
+    }
+    found
+}
+
+pub fn at(c: &Cpu, thing: u16) -> u32 { c.peek(game::THINGS) + thing as u32 * game::THING_SIZE }
 
 /// Alle, die von Anfang an zu einer Gruppe gehören, auch Tote und Überzeugte.
-fn members(c: &mut Cpu, group: u16) -> Vec<u16> {
+pub fn members(c: &mut Cpu, group: u16) -> Vec<u16> {
     let mut all = vec![];
     if group > 255 { return all; }
     let mut next = c.rd16(game::GROUPS + group as u32 * 2);
@@ -46,7 +70,7 @@ fn members(c: &mut Cpu, group: u16) -> Vec<u16> {
 }
 
 /// Vom Spieler überzeugt, nicht von einem anderen.
-fn persuaded(c: &mut Cpu, thing: u16) -> bool {
+pub fn persuaded(c: &mut Cpu, thing: u16) -> bool {
     if !(1..0x8000).contains(&thing) { return false; }
     let t = at(c, thing);
     if c.rd32(t + 0xc) & 0x80000 == 0 { return false; }
@@ -87,6 +111,25 @@ mod tests {
         let mut c = mission(DEAD, 2, game::GOAL_SUCCESS);
         persuade(&mut c, 2, 1);
         assert_eq!(kind(&mut c), HANDLED as u32);
+    }
+
+    #[test]
+    fn who_should_die_may_be_persuaded() {
+        let fails = |target: u16| {
+            let mut c = mission(PERSUADED, target, game::GOAL_FAILURE);
+            c.wr32(game::GOALS, 0x990000);
+            c.wr16(0x970000 + 44, 11);
+            c.wr16(game::FIRST_GOAL + 76 * 11, 5);
+            for (n, next, what, whom) in [(5, 6, 8, 0), (6, 0, DEAD, 2)] {
+                let goal = 0x990000 + 32 * n;
+                c.wr16(goal, next);
+                c.wr16(goal + 6, what);
+                c.wr16(goal + 10, whom);
+            }
+            kind(&mut c) == PERSUADED as u32
+        };
+        assert!(!fails(2));
+        assert!(fails(3));
     }
 
     #[test]

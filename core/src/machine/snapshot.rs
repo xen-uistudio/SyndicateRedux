@@ -131,7 +131,8 @@ impl Machine {
         for at in PAINTERS { self.c.go_on(at); }
         (self.narrow, self.open_scene, self.bare, self.shown, self.paused, self.last_hud, self.shown_desk) = (None, false, None, None, None, None, None);
         (self.pausing, self.decided, self.odd, self.menu_due, self.irq_in_service, self.extended, self.pit_low) = (false, false, false, true, false, false, None);
-        (self.menu, self.desk, self.chase, self.found) = Default::default();
+        (self.menu, self.chase, self.found) = Default::default();
+        self.desk.forget();
         self.commands.clear();
         self.keys.clear();
         let c = &mut self.c;

@@ -151,14 +151,15 @@ const Hud = (() => {
     const field = target.closest?.('#hud .agent :is(.weapon, .drop, .list)'), id = field ? +field.closest('.agent').dataset.agent : null;
     if (id !== null && id === open || id === null && open === null) { clearTimeout(waiting); waiting = 0; }
     else if (!waiting) waiting = setTimeout(() => { waiting = 0; open = id; if (now) draw(now); }, id === null ? 250 : 120);
-    over = target.closest?.('[data-act]')?.dataset.act ?? '';
+    const e = target.closest?.('[data-act], [data-hold]');
+    over = e?.dataset.act ?? e?.dataset.hold ?? '';
     calm = !!target.closest?.('#hud .mood');
     mark();
   }
   // Nach jedem Zeichnen sind die Elemente neu; hervorgehoben wird darum über den Befehl
   function mark() {
     let text = '';
-    for (const e of box.querySelectorAll('[data-act]')) { const on = e.dataset.act === over; e.classList.toggle('pointed', on); if (on) text = e.dataset.tip; }
+    for (const e of box.querySelectorAll('[data-act], [data-hold]')) { const on = (e.dataset.act ?? e.dataset.hold) === over; e.classList.toggle('pointed', on); if (on) text = e.dataset.tip; }
     if (calm) text = tr('Stimmung: links ruhig, rechts angriffslustig');
     const ground = !text && now?.ground && weapons[now.ground - 1] ? now.ground : 0, key = text || `${ground}`;
     if (key === tipped) return;
@@ -230,6 +231,7 @@ const Hud = (() => {
     draw(hud);
     thermal.classList.toggle('on', hud.thermal);
     act(thermal, 'thermal', 'Wärmesicht');
+    for (const e of box.querySelectorAll('[data-hold]')) e.dataset.tip = tr(e.matches('.left') ? 'Ansicht gegen den Uhrzeigersinn drehen: gedrückt halten' : 'Ansicht im Uhrzeigersinn drehen: gedrückt halten'); // die Kamera dreht sich dabei andersherum
     const message = box.querySelector('.message');
     message.textContent = hud.text;
     // Das Spiel wiederholt den Ausgang des Einsatzes in der laufenden Meldung

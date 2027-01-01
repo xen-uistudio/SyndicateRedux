@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Patrick Pohl
 // SPDX-License-Identifier: GPL-3.0-only
-//! Sucht die Installation des Spiels. Gelesen wird sie, wo sie liegt; kopiert wird nichts.
+//! Sucht die Installation des Spiels. Gelesen wird sie nur; kopieren kann sie place.rs.
 
 use std::path::{Path, PathBuf};
 use swcore::game;

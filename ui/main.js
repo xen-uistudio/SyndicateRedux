@@ -15,6 +15,12 @@ let layout = null, waiting = null;
 navigator.keyboard?.getLayoutMap?.().then(m => { layout = m; if (settings) keyboard(); }).catch(() => {});
 const nameOf = key => NAMES[key] ? tr(NAMES[key]) : key.replace(/^Key|^Digit/, '').replace(/^Numpad/, 'Num ').replace(/^[A-Z][a-z]+.*/, k => k.startsWith('Num ') ? k : layout?.get(key)?.toUpperCase() ?? k);
 let settings = null;
+// Was Niedrig, Mittel und Hoch auf einmal einstellen
+const PRESETS = [
+  { antialias: 0, resolution: 70, quality: 0, shadows: true, wet: false, weather: true, strong_light: false, calm: false },
+  { antialias: 2, resolution: 100, quality: 1, shadows: true, wet: true, weather: true, strong_light: true, calm: true },
+  { antialias: 4, resolution: 100, quality: 2, shadows: true, wet: true, weather: true, strong_light: true, calm: true },
+];
 
 function fail(e) { $('error').textContent = String(e); }
 async function call(name, args) {
@@ -32,24 +38,31 @@ function show(v) {
   settings = v.settings;
   speak(settings.language);
   for (const b of $('language').children) b.ariaChecked = b.dataset.code === settings.language;
-  $('headline').textContent = tr(ok ? 'Bereit zum Einsatz' : 'Spieldaten fehlen noch');
-  $('status').textContent = v.problem ?? v.hint ?? tr('Der Originalcode von 1996 läuft direkt in diesem Fenster.');
+  const ready = ok && v.ready;
+  $('headline').textContent = tr(ready ? 'Bereit zum Einsatz' : ok ? 'Spiel gefunden' : 'Spieldaten fehlen noch');
+  $('status').textContent = v.problem ?? (ready ? v.hint ?? tr('Der Originalcode von 1996 läuft direkt in diesem Fenster.') : `${tr('Der Launcher kopiert die Spieldaten einmal in seinen eigenen Ordner, knapp 1 GB. Dein Original bleibt unverändert.')} ${v.hint ?? ''}`);
+  $('status').title = ok && !ready ? v.place : '';
+  $('play').hidden = ok && !ready;
+  $('import').hidden = $('leave').hidden = !ok || ready;
+  $('place').value = +v.beside;
   $('path').textContent = v.folder ?? tr('Noch kein Ordner gewählt');
-  $('play').disabled = !ok;
+  $('play').disabled = !ready;
   $('game_language').replaceChildren(new Option(tr('Wie die Oberfläche'), ''), ...v.languages.map(l => new Option(LANGUAGES[l], l)));
   $('game_language').value = settings.game_language;
   // Im Pausenmenü steckt die Karte Grafik nicht in den Einstellungen
   for (const e of document.querySelectorAll('#settings input, #graphics input')) {
     if (e.type === 'checkbox') e.checked = settings[e.id]; else { e.value = settings[e.id]; label(e); }
   }
-  for (const id of ['frames', 'quality']) for (const b of $(id).children) b.ariaChecked = +b.dataset.value === settings[id];
+  for (const id of ['frames', 'quality', 'antialias']) for (const b of $(id).children) b.ariaChecked = +b.dataset.value === settings[id];
+  for (const b of $('preset').children) b.ariaChecked = Object.entries(PRESETS[b.dataset.value]).every(([k, v]) => settings[k] === v);
   $('cards').hidden = !v.cards.length;
   $('saving').replaceChildren(...v.cards.map((name, i) => new Option(i ? `${name} (${tr('sparsam')})` : name, i)));
   $('saving').value = +settings.saving;
   $('restart').hidden = !v.restart;
   // Die Engine zeichnet immer in der Auflösung des Fensters
   $('double').disabled = settings.engine;
-  for (const e of [$('shadows'), $('wide'), $('weather'), $('through'), ...$('quality').children]) e.disabled = !settings.engine;
+  $('hints').disabled = !settings.modern_hud;
+  for (const e of [...['shadows', 'wide', 'weather', 'wet', 'strong_light', 'calm', 'through', 'resolution'].map($), ...document.querySelectorAll('#preset button, #quality button, #antialias button')]) e.disabled = !settings.engine;
   document.querySelector('#controls dl').replaceChildren(...FIXED_KEYS.flatMap(([key, text]) => [make('dt', { textContent: tr(key) }), make('dd', { textContent: tr(text) })]));
   keyboard();
   Game.tune(settings);
@@ -89,7 +102,7 @@ addEventListener('click', () => { if (waiting) { waiting = null; keyboard(); } }
 $('defaults').onclick = () => change({ keys: {} });
 
 function label(e) {
-  e.previousElementSibling.textContent = ['volume', 'brightness'].includes(e.id) ? `${e.value} %` : e.value;
+  e.previousElementSibling.textContent = ['volume', 'brightness', 'resolution'].includes(e.id) ? `${e.value} %` : e.value;
   e.style.setProperty('--part', `${(e.value - e.min) * 100 / (e.max - e.min)}%`);
 }
 
@@ -99,7 +112,8 @@ for (const e of document.querySelectorAll('#settings input, #settings select')) 
   else e.onchange = () => change({ [e.id]: e.type === 'checkbox' ? e.checked : e.type === 'range' ? +e.value : e.value });
 }
 for (const b of $('language').children) b.onclick = () => change({ language: b.dataset.code });
-for (const id of ['frames', 'quality']) for (const b of $(id).children) b.onclick = () => change({ [id]: +b.dataset.value });
+for (const id of ['frames', 'quality', 'antialias']) for (const b of $(id).children) b.onclick = () => change({ [id]: +b.dataset.value });
+for (const b of $('preset').children) b.onclick = () => change(PRESETS[b.dataset.value]);
 $('restart').onclick = () => invoke('restart');
 for (const tab of document.querySelectorAll('nav button')) tab.onclick = () => {
   document.body.dataset.page = tab.dataset.page;
@@ -107,6 +121,26 @@ for (const tab of document.querySelectorAll('nav button')) tab.onclick = () => {
   for (const s of document.querySelectorAll('main section')) s.hidden = s.id !== tab.dataset.page;
 };
 $('choose').onclick = () => call('choose');
+/** Kopiert oder zieht um; solange ist alles andere gesperrt. */
+async function work(text, name, args) {
+  const all = [...document.querySelectorAll('main button, main select, main input, nav button, #language button')].filter(e => !e.disabled);
+  for (const e of all) e.disabled = true;
+  progress(0);
+  $('progress').hidden = false;
+  $('headline').textContent = tr(text);
+  for (const id of ['play', 'import', 'leave']) $(id).hidden = true;
+  await call(name, args);
+  const error = $('error').textContent;
+  $('progress').hidden = true;
+  for (const e of all) e.disabled = false;
+  await call('load');
+  $('error').textContent ||= error;
+}
+function progress(part) { $('progress').ariaValueNow = part; $('progress').firstChild.style.width = `${part}%`; }
+window.__TAURI__.event.listen('progress', e => progress(e.payload));
+$('import').onclick = () => work('Spieldaten werden kopiert', 'import');
+$('leave').onclick = () => call('leave');
+$('place').onchange = () => work('Daten ziehen um', 'set_place', { beside: $('place').value === '1' });
 $('play').onclick = async () => {
   $('error').textContent = '';
   try { show(await Game.play(settings)); } catch (e) { fail(e); }

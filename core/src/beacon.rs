@@ -67,7 +67,7 @@ pub fn paint(c: &mut Cpu, palette: &[u8; 768], part: f32) {
     let camera = Camera::read(c);
     let near = |want: [i32; 3]| (0..=255u8).min_by_key(|&i| (0..3).map(|k| (palette[i as usize * 3 + k] as i32 - want[k]).pow(2)).sum::<i32>()).unwrap_or(0);
     let colours = [[near([255, 90, 80]), near([230, 0, 0])], [near([130, 170, 255]), near([20, 50, 255])]];
-    for b in all {
+    for b in all.into_iter().filter(|b| camera.sees(camera.project(b.at).2)) {
         let (lamps, _, core) = b.place(&camera);
         for ((at, bright), [middle, rim]) in lamps.into_iter().zip(b.bright).zip(colours) {
             if bright < 0.5 { continue; }

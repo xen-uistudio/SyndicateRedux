@@ -8,20 +8,22 @@ mod find;
 mod game;
 mod graphics;
 mod lang;
+mod place;
 mod settings;
 mod sound;
 mod stage;
 
 use game::{Event, Shared};
 use lang::tr;
+use place::Places;
 use serde::Serialize;
 use settings::Settings;
 use std::{path::{Path, PathBuf}, sync::{Arc, Mutex}};
 use swcore::files::{Disc, Drives};
-use tauri::{ipc::Response, AppHandle, Manager, State, WebviewWindow, WindowEvent};
+use tauri::{ipc::Response, AppHandle, Emitter, Manager, State, WebviewWindow, WindowEvent};
 
 /// `saving`: Mit welcher Grafikkarte das Fenster läuft; `cards`: was der Rechner hat.
-struct App { settings: Mutex<Settings>, game: Arc<Shared>, saving: bool, cards: Vec<String> }
+struct App { settings: Mutex<Settings>, game: Arc<Shared>, saving: bool, cards: Vec<String>, places: Places }
 
 #[derive(Serialize)]
 struct View {
@@ -34,15 +36,26 @@ struct View {
     languages: Vec<&'static str>,
     /// Schnelle und sparsame Grafikkarte; leer, wenn es nichts zu wählen gibt.
     cards: Vec<String>,
+    /// Die Spieldaten liegen bei uns oder sollen bleiben, wo sie sind: Es kann losgehen.
+    ready: bool,
+    /// Unsere Daten liegen neben dem Programm, und in welchem Ordner.
+    beside: bool,
+    place: String,
     /// Die gewählte Grafikkarte gilt erst nach einem Neustart.
     restart: bool,
 }
 
-/// Unser Ordner in den Anwendungsdaten des Benutzers.
-fn data(app: &AppHandle) -> PathBuf {
-    // zum Prüfen, ohne den echten anzufassen
-    std::env::var_os("SW_DATA").map(PathBuf::from).or_else(|| app.path().app_local_data_dir().ok()).unwrap_or_else(|| PathBuf::from("."))
+fn places(app: &AppHandle) -> Places {
+    // zum Prüfen, ohne die echten Daten anzufassen
+    if let Some(p) = std::env::var_os("SW_DATA") { return Places::new(p.into(), true); }
+    let user = app.path().app_local_data_dir().unwrap_or_else(|_| PathBuf::from("."));
+    move_in(&user);
+    let places = Places::new(user, false);
+    places.adopt();
+    places
 }
+/// Der Ordner mit unseren Daten.
+fn data(app: &AppHandle) -> PathBuf { app.state::<App>().places.home() }
 
 /// Bis zum 30.12.2026 hieß das Projekt SyndicateWars: Spielstände und Einstellungen aus dessen Ordner ziehen um, wenn sie hier fehlen.
 fn move_in(new: &Path) {
@@ -59,7 +72,9 @@ fn view(app: &AppHandle) -> View {
     let settings = app.state::<App>().settings.lock().unwrap().clone();
     let (cards, saving) = { let a = app.state::<App>(); (a.cards.clone(), a.saving) };
     let restart = !cards.is_empty() && settings.saving != saving;
-    let mut v = View { folder: None, problem: None, hint: None, languages: vec![], settings, cards, restart };
+    let (home, beside) = (data(app), app.state::<App>().places.beside());
+    let ready = settings.external || Path::new(&settings.folder) == home.join(place::GAME);
+    let mut v = View { ready, beside, place: home.display().to_string(), folder: None, problem: None, hint: None, languages: vec![], settings, cards, restart };
     let folder = Path::new(&v.settings.folder);
     if v.settings.folder.is_empty() {
         v.problem = Some(tr("Wähle den Ordner, in dem Syndicate Wars von GOG installiert ist.").into());
@@ -88,7 +103,7 @@ async fn set(app: AppHandle, settings: Settings) -> View {
     {
         let state = app.state::<App>();
         let mut s = state.settings.lock().unwrap();
-        *s = Settings { folder: s.folder.clone(), width: s.width, height: s.height, ..settings }.checked();
+        *s = Settings { folder: s.folder.clone(), external: s.external, width: s.width, height: s.height, ..settings }.checked();
         lang::choose(&s.language);
         state.game.volume(s.volume);
         state.game.quality(&s);
@@ -102,15 +117,74 @@ async fn choose(app: AppHandle, window: WebviewWindow) -> Result<View, String> {
     let picked = rfd::AsyncFileDialog::new().set_parent(&window).set_title(tr("Ordner von Syndicate Wars wählen")).pick_folder().await;
     if let Some(p) = picked {
         let folder = find::inside(p.path()).ok_or(tr("In diesem Ordner liegt keine passende Fassung von Syndicate Wars."))?;
-        app.state::<App>().settings.lock().unwrap().folder = folder.display().to_string();
+        {
+            let state = app.state::<App>();
+            let mut s = state.settings.lock().unwrap();
+            (s.folder, s.external) = (folder.display().to_string(), false);
+        }
         keep(&app);
     }
     Ok(view(&app))
 }
 
+/// Kopieren oder Umzug, nie beides zugleich und nicht, solange gespielt wird.
+static BUSY: Mutex<()> = Mutex::new(());
+
+/// Arbeitet im Hintergrund an unseren Daten und meldet der Oberfläche den Fortschritt in Prozent.
+async fn work(app: AppHandle, job: impl FnOnce(&App, place::Tell) -> Result<(), String> + Send + 'static) -> Result<View, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let _only = BUSY.try_lock().map_err(|_| tr("Bitte warte, bis das Kopieren fertig ist.").to_string())?;
+        let state = app.state::<App>();
+        if state.game.playing() { return Err(tr("Bitte beende zuerst das Spiel.").into()); }
+        let mut last = u64::MAX;
+        job(&state, &mut |done, total| {
+            let now = done * 100 / total.max(1);
+            if now != last { let _ = app.emit("progress", now); }
+            last = now;
+        })?;
+        keep(&app);
+        Ok(view(&app))
+    }).await.map_err(|e| e.to_string())?
+}
+
+/// Kopiert die gefundenen Spieldaten zu uns.
+#[tauri::command]
+async fn import(app: AppHandle) -> Result<View, String> {
+    work(app, |state, tell| {
+        let folder = state.settings.lock().unwrap().folder.clone();
+        let to = place::import(Path::new(&folder), &state.places.home(), tell)?;
+        let mut s = state.settings.lock().unwrap();
+        (s.folder, s.external) = (to.display().to_string(), false);
+        Ok(())
+    }).await
+}
+
+/// Benutzt die Spieldaten dort, wo sie liegen.
+#[tauri::command]
+async fn leave(app: AppHandle) -> View {
+    app.state::<App>().settings.lock().unwrap().external = true;
+    keep(&app);
+    view(&app)
+}
+
+/// Wählt den Ort für unsere Daten; was schon da ist, zieht mit um.
+#[tauri::command]
+async fn set_place(app: AppHandle, beside: bool) -> Result<View, String> {
+    work(app, move |state, tell| {
+        let old = state.places.home().join(place::GAME);
+        let end = state.places.choose(beside, tell);
+        // auch nach einem halben Umzug: dort weiterlesen, wo die Spieldaten jetzt sind
+        let new = state.places.home().join(place::GAME);
+        let mut s = state.settings.lock().unwrap();
+        if Path::new(&s.folder) == old && find::is_game(&new) { s.folder = new.display().to_string(); }
+        end
+    }).await
+}
+
 /// Spielt, bis das Spiel endet.
 #[tauri::command]
 async fn play(app: AppHandle) -> Result<View, String> {
+    drop(BUSY.try_lock().map_err(|_| tr("Bitte warte, bis das Kopieren fertig ist."))?);
     let (settings, shared) = { let s = app.state::<App>(); let c = s.settings.lock().unwrap().clone(); (c, s.game.clone()) };
     let folder = data(&app);
     tauri::async_runtime::spawn_blocking(move || game::play(&settings, &folder, shared)).await.map_err(|e| e.to_string())??;
@@ -172,14 +246,18 @@ fn main() {
     tauri::Builder::default()
         .setup(|app| {
             let handle = app.handle();
-            move_in(&data(handle));
-            let mut s = Settings::load(&data(handle));
+            let places = places(handle);
+            let home = places.home();
+            let mut s = Settings::load(&home);
             lang::choose(&s.language);
             s.language = lang::code().into();
-            if !find::is_game(Path::new(&s.folder)) { if let Some(p) = find::installed() { s.folder = p.display().to_string() } }
+            let own = home.join(place::GAME);
+            let known = find::is_game(Path::new(&s.folder));
+            if find::is_game(&own) && !(known && s.external) { (s.folder, s.external) = (own.display().to_string(), false); }
+            else if !known { s.external = false; if let Some(p) = find::installed() { s.folder = p.display().to_string() } }
             let window = graphics::window(handle, s.saving)?;
             if s.width >= 720 && s.height >= 540 { let _ = window.set_size(tauri::PhysicalSize::new(s.width, s.height)); }
-            app.manage(App { game: Arc::new(Shared::new(s.volume)), saving: s.saving, cards: graphics::cards(), settings: Mutex::new(s) });
+            app.manage(App { places, game: Arc::new(Shared::new(s.volume)), saving: s.saving, cards: graphics::cards(), settings: Mutex::new(s) });
             window.show()?;
             Ok(())
         })
@@ -194,7 +272,7 @@ fn main() {
             keep(app);
             app.state::<App>().game.stop();
         })
-        .invoke_handler(tauri::generate_handler![load, set, choose, play, frame, weapons, catalog, film, input, quick, pause, fullscreen, quit, restart])
+        .invoke_handler(tauri::generate_handler![load, set, choose, import, leave, set_place, play, frame, weapons, catalog, film, input, quick, pause, fullscreen, quit, restart])
         .run(tauri::generate_context!())
         .expect("Der Launcher lässt sich nicht öffnen");
 }

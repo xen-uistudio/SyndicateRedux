@@ -4,6 +4,7 @@ target/
 src-tauri/gen/
 *.log
 # Originaldateien des Spiels: nie weitergeben
+gamedata/
 game_files/
 *.gog
 *.ins

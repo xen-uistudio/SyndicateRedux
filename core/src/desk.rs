@@ -329,7 +329,11 @@ pub fn read(m: &mut Machine, loop_: bool) -> Option<Desk> {
     Some(d)
 }
 impl State { /// Eines unserer Menüs ist zu sehen.
-    pub fn open(&self) -> bool { self.last.is_some() } }
+    pub fn open(&self) -> bool { self.last.is_some() }
+    /// Ein anderer Stand wurde geladen. `version` zählt weiter: Finge sie neu an, hielte die Oberfläche die nächste Liste für
+    /// eine, die sie schon hat, und die Waffenkammer bliebe leer.
+    pub fn forget(&mut self) { *self = State { version: self.version, ..Default::default() }; }
+}
 /// Im Einsatz oder Film ist kein Menü mehr offen.
 pub fn close(m: &mut Machine) {
     m.desk.last = None;
@@ -573,6 +577,13 @@ mod tests {
         c.wr16(game::CRYO_BODY + 8, 3);
         c.wr32(game::CRYO_SEX, 1 << 4);
         c
+    }
+
+    #[test]
+    fn loading_asks_for_a_new_catalog() {
+        let mut s = State { version: 1, key: 7, listed: true, ..Default::default() };
+        s.forget();
+        assert_eq!((s.version, s.key, s.listed), (1, 0, false));
     }
 
     #[test]

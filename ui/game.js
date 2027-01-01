@@ -6,7 +6,7 @@ const Game = (() => {
   const { invoke } = window.__TAURI__.core;
   const box = document.getElementById('game'), canvas = box.querySelector('canvas');
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false });
-  let playing = false, engine = null, look = { gamma: 1, shadows: true, weather: true, through: true, quality: 2 }, events = [], place = null, picture = null, pausing = true, wide = true, broad = 640;
+  let playing = false, engine = null, look = { gamma: 1 }, events = [], place = null, picture = null, pausing = true, wide = true, broad = 640;
 
   // Tastencodes der PC-Tastatur (Satz 1); erweiterte Tasten mit 0x100
   const KEYS = { Escape: 0x01, Minus: 0x0c, Equal: 0x0d, Backspace: 0x0e, Tab: 0x0f, BracketLeft: 0x1a, BracketRight: 0x1b, Enter: 0x1c, ControlLeft: 0x1d, Semicolon: 0x27, Quote: 0x28, Backquote: 0x29, ShiftLeft: 0x2a, Backslash: 0x2b,
@@ -45,6 +45,7 @@ const Game = (() => {
     events.push({ key: [code, down] });
   }
   function letGo() {
+    hold(null);
     for (const code of [...held]) key(code, false);
     for (const b of BUTTONS) events.push({ button: [b, false] });
   }
@@ -87,6 +88,7 @@ const Game = (() => {
   function draw() {
     if (!picture) return;
     const { width, height } = picture;
+    Hints.draw(look.hints && mission && !decided, broad);
     if (!height) { engine.draw(canvas.width, canvas.height, look); return; }
     gl.useProgram(program);
     gl.uniform2f(uSize, width, height);
@@ -106,6 +108,7 @@ const Game = (() => {
     box.style.setProperty('--broad', broad);
     canvas.width = Math.round(w * devicePixelRatio);
     canvas.height = Math.round(h * devicePixelRatio);
+    Hints.fit(canvas.width, canvas.height, canvas.style);
     draw();
     View.fit(Math.round(640 * u * devicePixelRatio), canvas.height, u);
   }
@@ -130,9 +133,10 @@ const Game = (() => {
         gl.activeTexture(gl.TEXTURE0);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8UI, width, height, 0, gl.RED_INTEGER, gl.UNSIGNED_BYTE, new Uint8Array(data, 776, width * height));
       }
-      if (broad !== (height ? 640 : width)) fit(); else draw();
+      next = Hints.load(head, next);
       const flags = head.getUint8(next);
       [mission, decided, menus] = [!!(flags & 2), !!(flags & 4), !!(flags & 8)];
+      if (broad !== (height ? 640 : width)) fit(); else draw();
       if (!menus && System.open) System.toggle(false);
       // Der Klick auf VIDEO endet erst über unserem Menü; das Spiel soll keine Taste gedrückt sehen
       if (flags >> 5) System.quick(flags >> 5);
@@ -144,12 +148,23 @@ const Game = (() => {
       // Vor dem Einsatz muss er zurück, sonst läuft am Bildrand die Ansicht davon
       if ((!Desk.open || Desk.loading) && parked) { place = parked; parked = null; }
       box.classList.add('shown');
+      if (mission) frames++;
     }
+  }
+  // Bilder je Sekunde im Einsatz
+  const meter = document.getElementById('meter');
+  let frames = 0, counted = 0;
+  function measure(now) {
+    if (now - counted < 500) return;
+    meter.hidden = !look.counter || !frames;
+    meter.textContent = `${Math.round(frames * 1000 / (now - counted))} FPS`;
+    [frames, counted] = [0, now];
   }
 
   // --- Eingaben ---
-  function send() {
+  function send(now = performance.now()) {
     if (!playing) return;
+    measure(now);
     if (place) { events.push({ place }); place = null; }
     if (mood) { events.push(mood); mood = null; }
     if (zoom !== 1) { if (mission && !decided) events.push({ zoom }); zoom = 1; }
@@ -177,12 +192,22 @@ const Game = (() => {
     events.push({ place });
     place = null;
     // Ein Klick gehört dem, bei dem er begonnen hat
+    const turn = down && document.getElementById('pausemenu').hidden && e.target.closest?.('#hud [data-hold]');
+    if (turn) { ours.add(e.button); if (!e.button) hold(turn); return; }
+    if (!down && !e.button) hold(null);
     const answer = down ? Hud.press(e.target, true, e) : null;
     if (answer) { ours.add(e.button); if (answer.command) events.push({ command: answer.command }); return; }
     if (!down) Hud.release();
     if (!down && ours.delete(e.button)) return;
     if (e.button < 3) events.push({ button: [BUTTONS[e.button], down] });
   });
+  /** Hält die Taste zu einem Knopf gedrückt, bis er losgelassen wird. */
+  let holding = null;
+  function hold(e) {
+    if (holding) { key(holding.code, false); holding.e.classList.remove('on'); }
+    holding = e && { e, code: KEYS[ACTIONS[e.dataset.hold].at(-1)] };
+    if (holding) { key(holding.code, true); e.classList.add('on'); }
+  }
   addEventListener('contextmenu', e => e.preventDefault());
   // Eine Raste am Mausrad sind meist 100 Punkte, manche Geräte melden Zeilen
   let zoom = 1;
@@ -214,7 +239,8 @@ const Game = (() => {
   function tune(settings) {
     keys = settings.keys;
     pausing = settings.pause;
-    look = { gamma: 100 / settings.brightness, shadows: settings.shadows, weather: settings.weather, through: settings.through, quality: settings.quality };
+    look = { gamma: 100 / settings.brightness, shadows: settings.shadows, fog: settings.weather, wet: settings.wet, strong: settings.strong_light, calm: settings.calm, through: settings.through, quality: settings.quality, samples: settings.antialias, resolution: settings.resolution, counter: settings.counter, hints: settings.hints };
+    meter.hidden = true;
     wide = settings.wide;
     gl.useProgram(program);
     gl.uniform1i(uSmooth, settings.smooth);

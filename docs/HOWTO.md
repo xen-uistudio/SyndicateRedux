@@ -21,8 +21,9 @@ game files.
 
 ![The launcher](images/en/launcher.jpg)
 
-The launcher looks for the GOG version in the usual places. If it says "Ready to deploy", click **Play**; otherwise pick the game folder
-with **Choose folder**. You switch between English and German at the top right. Music comes from the CD image `game.gog`. Every
+The launcher looks for the GOG version in the usual places. Once found, click **Copy game data**; otherwise pick the game folder with
+**Other folder** first. The copy goes into `gamedata` next to the program, together with your saved games; **Location** changes that.
+As soon as it says "Ready to deploy", click **Play**. You switch between English and German at the top right. Music comes from the CD image `game.gog`. Every
 key used in missions can be changed under "Controls".
 
 ## 2. Prepare your agents
@@ -51,7 +52,7 @@ click **Start mission**:
 
 - **Top:** your agents with heart monitor, health, energy, weapon and mood. The buttons switch group, energy shield and medikit.
 - **Bottom left:** the scanner with buildings, people, vehicles and targets, and the next objective below it.
-  The button above it is the thermal view.
+  Above it are the thermal view and two buttons that rotate the camera while you hold them.
 
 | Input | Action |
 |---|---|
@@ -59,7 +60,7 @@ click **Start mission**:
 | Right click on an enemy | attack |
 | Right click on a weapon in the HUD | the whole group draws it, or the next best one; again puts all weapons away |
 | Mouse wheel | zoom, twice as far out as in the original |
-| Page Up / Page Down | rotate the view |
+| Page Up / Page Down, buttons above the scanner | rotate the view |
 | E | persuaded people |
 | F5 / F9 | quick save / quick load |
 | Esc | pause |
@@ -105,11 +106,16 @@ saved games are not touched.
 | Setting | Effect |
 |---|---|
 | Frame rate in missions | original, 30, 60 or 120; the game speed does not change |
-| Graphics quality | anti-aliasing, resolution and detail of shadows and reflections; choose a lower one if the game runs slowly |
+| Graphics quality | sets the options marked with bars at once; the bars show how much computing power each one costs |
+| Anti-aliasing, resolution, effect detail | fine tuning; a lower resolution saves the most on large screens |
+| Strong light | wide glow, more detail in dark streets, no washed-out white |
+| Calm distance | no flicker when zoomed out, and the edge of the map fades away |
+| Show frame rate | frames per second at the bottom right during missions |
 | New graphics engine | draws missions on the graphics card; off: the routines of the original |
 | Shadows and lighting | shadows of the city and vehicles, light from lamps, shots and explosions |
-| Fog and wet streets | haze, halos around lamps, reflections on level ground |
+| Fog; wet streets | haze and halos around lamps; reflections on level ground; each on its own |
 | See-through buildings | a building that hides an agent or a followed vehicle turns see-through as a whole, only its edges remain |
+| Show hints | during a mission a line leads from every target to a label saying what to do: eliminate, persuade, recover, protect, take to the destination … Enemies the original keeps quiet about are marked too, and in orange hostile armed people near your agents; needs the modern HUD |
 | Widescreen | fills the width of the window up to 2.4:1; pause menu and videos stay 4:3 |
 | Graphics card | on Windows computers with two of them, in the launcher; applies after a restart |
 
@@ -120,10 +126,10 @@ once; the game then goes on with Enter.
 ## 6. If something does not work
 
 - **The launcher does not find the game:** choose the folder of the GOG version, or its subfolder `SWARS`.
-- **No music:** the CD image `game.gog` must be in the game folder.
-- **The game runs slowly:** lower the graphics quality or switch off widescreen or fog.
+- **No music:** the CD image `game.gog` must be in the game folder when you copy it.
+- **The game runs slowly:** lower the graphics quality or switch off shadows, wet streets or widescreen.
 - **Something else:** open an [issue](../../../issues) and attach `syndicateredux.log` from
-  `%LOCALAPPDATA%\syndicateredux.launcher`. Please never attach game files, nor `schnellspielstand.bin`: it holds the memory of the
+  the folder `gamedata`. Please never attach game files, nor `schnellspielstand.bin`: it holds the memory of the
   running game.
 
 ---

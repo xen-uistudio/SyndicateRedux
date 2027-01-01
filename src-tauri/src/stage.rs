@@ -47,12 +47,12 @@ impl Stage {
         Stage { painters, queue, next: Instant::now(), turn: 0, busy: false }
     }
 
-    /// Verteilt einen Spielschritt, der ab `from` zu sehen ist. `false`: Das Bild des Spiels soll selbst gezeigt werden.
-    pub fn play(&mut self, scene: Scene, shot: Shot, from: Instant, rate: u32, style: Style) -> bool {
+    /// Verteilt einen Spielschritt, der ab `from` zu sehen ist. `false`: Das Bild des Spiels soll selbst gezeigt werden; Hinweise gibt es darauf nicht.
+    pub fn play(&mut self, scene: Scene, shot: Shot, from: Instant, rate: u32, style: Style, hints: bool) -> bool {
         let step = Duration::from_secs_f64(scene.step / 1000.0);
         // „Original“ zeigt je Schritt genau ein Bild
         let period = if rate == 0 { step } else { Duration::from_secs(1) / rate };
-        let wanted = (rate > 0 || style != Style::Usual) && !self.painters.is_empty();
+        let wanted = (rate > 0 || style != Style::Usual || hints) && !self.painters.is_empty();
         let mut frames = vec![];
         if wanted {
             if rate == 0 || self.next + step < from || self.next > from + step * 2 { self.next = from; }
@@ -96,9 +96,10 @@ fn paint(me: usize, jobs: Receiver<Arc<Job>>, queue: &Queue, store: Arc<Store>) 
                 let shot = if order.style == Style::Engine {
                     // Das Bild des Spiels wäre leer; lieber bleibt das letzte stehen
                     let Some((vertices, space)) = painter.record(&job.scene, order.part, &store) else { continue };
-                    Shot { width: job.scene.width as u16, pixels: vec![], drawing: Some(Arc::new(Drawing { vertices, space, glowing: job.scene.glowing.clone(), store: store.clone() })), ..job.shot.clone() }
+                    let hints = painter.hints(job.scene.width);
+                    Shot { width: job.scene.width as u16, pixels: vec![], hints, drawing: Some(Arc::new(Drawing { vertices, space, glowing: job.scene.glowing.clone(), store: store.clone() })), ..job.shot.clone() }
                 } else {
-                    painter.paint(&job.scene, order.part, large).map(|pixels| Shot { width: if large { 1280 } else { 640 }, height: if large { 960 } else { 480 }, pixels, ..job.shot.clone() }).unwrap_or_else(|| job.shot.clone())
+                    painter.paint(&job.scene, order.part, large).map(|pixels| Shot { width: if large { 1280 } else { 640 }, height: if large { 960 } else { 480 }, pixels, hints: painter.hints(640), ..job.shot.clone() }).unwrap_or_else(|| job.shot.clone())
                 };
                 queue.late(Instant::now().saturating_duration_since(order.due));
                 let mut frames = queue.frames.lock().unwrap();

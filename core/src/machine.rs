@@ -231,6 +231,8 @@ pub struct Machine {
     /// Das Spiel malt gerade eine Szene und war noch nicht bei der Anzeige.
     open_scene: bool,
     chase: chase::Chase,
+    /// Die Kamerafahrt zum nächsten Bild ist schon gerechnet.
+    chased: bool,
     /// Eine Szene ohne Anzeige liegt fertig in diesem Puffer.
     bare: Option<u32>,
     pub hits: BTreeMap<(u16, u32), u32>,
@@ -290,7 +292,7 @@ impl Machine {
             mode: Mode::Text, video: vec![0; 1 << 20], bank: 0, line: 320, start: 0, palette: [0; 768], dac: 0, dac_read: 0,
             keys: VecDeque::new(), typed: VecDeque::new(), shift: 0, scan: 0, extended: false,
             mouse: Mouse { range: [0, 639, 0, 199], x: 320.0, y: 100.0, ..Default::default() },
-            pit: 65536, pit_low: None, pit_left: 0.0, depth: 0, seen: HashSet::new(), irq_in_service: false, started: seconds(), fps: 16, next_frame: 0.0, scenes: false, decided: false, held: HashSet::new(), pausing: false, shown: None, zoom: None, width: zoom::NARROW, canvas: 0, narrow: None, place: None, menu_turn: 0.0, menu_due: true, odd: false, hud: None, menu: Default::default(), own_menus: false, commands: VecDeque::new(), crowd: Default::default(), cheats: Default::default(), desk: Default::default(), sent: None, scratch: 0, paused: None, last_hud: None, shown_desk: None, own_picture: false, open_scene: false, chase: Default::default(), bare: None, hits: BTreeMap::new(),
+            pit: 65536, pit_low: None, pit_left: 0.0, depth: 0, seen: HashSet::new(), irq_in_service: false, started: seconds(), fps: 16, next_frame: 0.0, scenes: false, decided: false, held: HashSet::new(), pausing: false, shown: None, zoom: None, width: zoom::NARROW, canvas: 0, narrow: None, place: None, menu_turn: 0.0, menu_due: true, odd: false, hud: None, menu: Default::default(), own_menus: false, commands: VecDeque::new(), crowd: Default::default(), cheats: Default::default(), desk: Default::default(), sent: None, scratch: 0, paused: None, last_hud: None, shown_desk: None, own_picture: false, open_scene: false, chase: Default::default(), chased: false, bare: None, hits: BTreeMap::new(),
         })
     }
 
@@ -347,7 +349,7 @@ impl Machine {
     pub fn fail(&mut self, text: String) {
         let c = &mut self.c;
         let r = c.r;
-        let stack: Vec<String> = (0..48).map(|i| c.rd32(r[ESP].wrapping_add(4 * i))).filter(|v| (0x410000..0x53d030).contains(v)).map(|v| format!("{v:x}")).collect();
+        let stack: Vec<String> = (0..160).map(|i| c.rd32(r[ESP].wrapping_add(4 * i))).filter(|v| (0x410000..0x53d030).contains(v)).map(|v| format!("{v:x}")).collect();
         c.trap = None;
         self.exit = Some(Err(format!("{text}\nEIP {:x} EAX {:x} EBX {:x} ECX {:x} EDX {:x} ESI {:x} EDI {:x} EBP {:x} ESP {:x}\nStapel: {}", self.c.eip, r[EAX], r[EBX], r[ECX], r[EDX], r[ESI], r[EDI], r[EBP], r[ESP], stack.join(" "))));
     }
@@ -399,7 +401,7 @@ impl Machine {
             return;
         }
         if id == SCENE {
-            if self.hud.is_some() { self.chase.step(&mut self.c); }
+            if self.hud.is_some() && !std::mem::take(&mut self.chased) { self.chase.step(&mut self.c); }
             self.widen();
             self.open_scene = true;
             // Ist das Spiel beschäftigt, merkt es sich eine Bewegung für später; kommt gleich die nächste, schießt der Zeiger
@@ -463,6 +465,12 @@ impl Machine {
         if id == RESULT { self.decided = true; if let Some(h) = &mut self.hud { h.result(&mut self.c) } return; }
         if id == COMMANDS {
             self.cheats.before(&mut self.c);
+            // Strg rechts löst im Original die Kamera von den Agenten. Das merkt sich das Spiel bis in den Spielstand, und in jedem
+            // weiteren Einsatz bleibt sie am Anfang irgendwo stehen. Mit unserer Anzeige wählt Strg Überzeugte aus
+            if self.hud.is_some() || self.c.rd32(game::TURN) <= 2 {
+                let player = game::PLAYERS + self.c.rd8(game::LOCAL_PLAYER) as u32 * game::PLAYER_SIZE;
+                for a in game::FREE_CAMERA { self.c.wr32(player + a, 0); }
+            }
             // Nach dem Medipack räumt das Spiel den Platz nicht selbst frei und nähme im nächsten Bild gleich noch eines
             // Auch die Nummer der Person muss weg: Das Spiel lässt sonst jeden Zug ihren Abzug los
             if let Some(at) = self.sent.take() { self.c.wr32(at, 0); }
@@ -543,6 +551,9 @@ impl Machine {
         }
         let shown = self.shown.take();
         if let (true, true, Some(before)) = (mission && self.own_picture, self.paused.is_none(), shown) {
+            // Das Spiel hat seinen nächsten Schritt schon getan. Zwischenbilder führen dorthin, also muss auch die Kamera dort
+            // stehen, wo das nächste Bild sie zeigt
+            if self.hud.is_some() && !std::mem::replace(&mut self.chased, true) { self.chase.step(&mut self.c); }
             let picked = crowd::chosen(self);
             let mut s = Scene::take(&mut self.c, before, picked, self.zoom, self.width, self.palette, self.next_frame.max(self.ms as f64), step);
             s.fresh = std::mem::take(&mut self.quick.fresh);

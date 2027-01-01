@@ -111,6 +111,8 @@ pub const SCENE: u32 = 0x460fbb;
 pub const SCENE_END: u32 = 0x460fca;
 /// Nummer der Person oder des Fahrzeugs, dem die Kamera bei einer Kamerafahrt folgt; sonst 0.
 pub const TRACKED: u32 = 0x580c99;
+/// Im Spieler, je vier Byte: ob die Kamera frei steht, statt zu den Agenten zu fahren, und wie weit die Taste dafür ist.
+pub const FREE_CAMERA: [u32; 2] = [0xbe, 0xc2];
 /// Merkmal einer Person: sitzt in einem Fahrzeug.
 pub const IN_VEHICLE: u32 = 0x1000_0000;
 /// Gleich danach steht fest, auf welche Stelle der Karte (X, Z) die Maus zeigt; Dächer und Rampen findet erst das Malen.
@@ -281,6 +283,14 @@ pub const FIRST_SMALL_THING: u32 = 0x59ec84;
 /// Prüft ein Auftragsziel (in ESI), die Art steht gerade in AX. Von dieser Stelle gerufen, gehört es zu denen für den Erfolg.
 pub const GOAL: u32 = 0x4a8c2a;
 pub const GOAL_SUCCESS: u32 = 0x4a8d25;
+pub const GOAL_FAILURE: u32 = 0x4a8e3c;
+/// Alle Ziele (32 Bytes; an 0 die Nummer des nächsten). Je Auftrag (76 Bytes): das erste für den Erfolg und die Stufe, die
+/// gerade zu erfüllen ist. Dazu Karte und Nummer des Einsatzes, ab 1 gezählt; nach je 15 beginnt es von vorn.
+pub const GOALS: u32 = 0x59f518;
+pub const FIRST_GOAL: u32 = 0x597492;
+pub const GOAL_STAGE: u32 = 0x5974a5;
+pub const MISSION_MAP: u32 = 0x5c8448;
+pub const MISSION_LEVEL: u32 = 0x5c844a;
 /// Sucht für den Sucher das nächste Mitglied einer Gruppe (in EDI); EBX steht schon.
 pub const GOAL_NEAREST: u32 = 0x4a7bdf;
 /// Erstes Ding je Gruppe, je 2 Bytes; weiter geht es mit der Nummer an 0x12.

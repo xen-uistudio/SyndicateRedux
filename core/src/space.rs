@@ -47,6 +47,8 @@ impl Camera {
         let near = |v: i32| if self.deep { mul(v, 0x4000 - deep) >> 14 } else { v };
         (self.middle[0] + near(mul(a, self.scale) >> 11), self.middle[1] - near(mul(up, self.scale) >> 11), deep)
     }
+    /// Kann man einen Ort in dieser Tiefe sehen? Hinter dem Fluchtpunkt spiegelt `project` ihn sonst zurück ins Bild.
+    pub fn sees(&self, deep: i32) -> bool { !self.deep || deep < DEEPEST }
     /// So viele Punkte ist eine Einheit der Karte breit.
     pub fn unit(&self) -> f32 { self.scale as f32 / 2048.0 }
     /// Welche Stelle des Bodens unter einem Bildpunkt liegt. Das Original rechnet dafür ohne die Perspektive, mit der es malt;
@@ -79,7 +81,7 @@ impl Camera {
 /// Weiter vor oder hinter der Mitte des Bilds liegt nichts, was zu sehen ist.
 const DEEPEST: i32 = 14000;
 /// Höhe des Bodens; jedes Feld besteht aus zwei Dreiecken. Außerhalb der Karte ist er eben.
-fn height(c: &Cpu, x: i32, z: i32) -> i32 {
+pub fn height(c: &Cpu, x: i32, z: i32) -> i32 {
     let corner = |i: i32, j: i32| if (0..TILES).contains(&i) && (0..TILES).contains(&j) { short(c, c.peek(game::GROUND) + ((j * TILES + i) * 18) as u32 + 6) * 8 } else { 0 };
     let (i, j, u, v) = (x >> 8, z >> 8, x & 255, z & 255);
     let [a, b, d, e] = [corner(i, j), corner(i + 1, j), corner(i, j + 1), corner(i + 1, j + 1)];
@@ -235,6 +237,7 @@ impl Space {
             if found.len() == SEEN || found.iter().any(|f| f[0] == id as f32) { continue; }
             let at = [short(c, t + 0x19), (c.peek(t + 0x1c) as i32 >> 5) + up, short(c, t + 0x21)];
             let (x, y, deep) = camera.project(at);
+            if !camera.sees(deep) { continue; }
             found.push([id as f32, x as f32 / scale, y as f32 / scale, deep as f32, high * camera.unit() / scale]);
         }
         found

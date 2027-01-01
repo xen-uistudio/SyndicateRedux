@@ -21,8 +21,9 @@ enthält keine Spieldateien.
 
 ![Der Launcher](images/de/launcher.jpg)
 
-Der Launcher sucht die GOG-Version an den üblichen Orten. Steht dort „Bereit zum Einsatz“, klickst du auf **Spielen**; sonst wählst
-du den Spielordner mit **Ordner wählen**. Rechts oben wechselst du zwischen Deutsch und Englisch. Die Musik kommt vom CD-Abbild
+Der Launcher sucht die GOG-Version an den üblichen Orten. Ist sie gefunden, klickst du auf **Spieldaten kopieren**; sonst wählst du
+vorher den Spielordner mit **Anderer Ordner**. Die Kopie kommt mit deinen Spielständen nach `gamedata` neben das Programm, unter
+**Speicherort** kannst du das ändern. Steht dort „Bereit zum Einsatz“, klickst du auf **Spielen**. Rechts oben wechselst du zwischen Deutsch und Englisch. Die Musik kommt vom CD-Abbild
 `game.gog`. Unter „Steuerung“ lässt sich jede Taste für den Einsatz ändern.
 
 ## 2. Agenten vorbereiten
@@ -51,8 +52,8 @@ dann die Stadt und klickst auf **Einsatz starten**:
 
 - **Oben:** deine Agenten mit Herzmonitor, Gesundheit, Energie, Waffe und Stimmung. Die Knöpfe schalten Gruppe, Energieschild und
   Medipack.
-- **Links unten:** der Sucher mit Gebäuden, Personen, Fahrzeugen und Zielen, darunter das nächste Missionsziel. Der Knopf darüber ist
-  die Wärmesicht.
+- **Links unten:** der Sucher mit Gebäuden, Personen, Fahrzeugen und Zielen, darunter das nächste Missionsziel. Darüber
+  liegen die Wärmesicht und zwei Knöpfe, die die Kamera drehen, solange du sie gedrückt hältst.
 
 | Eingabe | Wirkung |
 |---|---|
@@ -60,7 +61,7 @@ dann die Stadt und klickst auf **Einsatz starten**:
 | Rechtsklick auf einen Gegner | angreifen |
 | Rechtsklick auf eine Waffe im HUD | die ganze Gruppe zieht sie oder die nächstbeste; nochmals steckt alle Waffen weg |
 | Mausrad | zoomen, doppelt so weit hinaus wie im Original |
-| Bild auf / Bild ab | Ansicht drehen |
+| Bild auf / Bild ab, Knöpfe über dem Sucher | Ansicht drehen |
 | E | überzeugte Personen |
 | F5 / F9 | schnell speichern / schnell laden |
 | Esc | Pause |
@@ -109,11 +110,16 @@ speichert nur zwischen den Einsätzen; seine Spielstände bleiben davon unberüh
 | Einstellung | Wirkung |
 |---|---|
 | Bildrate im Einsatz | Original, 30, 60 oder 120; das Spieltempo ändert sich nicht |
-| Grafikqualität | Kantenglättung, Auflösung und Feinheit von Schatten und Spiegelungen; niedriger stellen, wenn das Spiel langsam läuft |
+| Grafikqualität | stellt die Optionen mit Balken auf einmal ein; die Balken zeigen, wie viel Rechenleistung jede kostet |
+| Kantenglättung, Auflösung, Feinheit der Effekte | zum Nachregeln; eine kleinere Auflösung spart auf großen Bildschirmen am meisten |
+| Kräftiges Licht | weiter Lichtschein, mehr Zeichnung in dunklen Straßen, kein ausgefressenes Weiß |
+| Ruhiges Fernbild | kein Flimmern weit herausgezoomt, und der Rand der Karte verliert sich |
+| Bildrate anzeigen | Bilder je Sekunde unten rechts im Einsatz |
 | Neue Grafik-Engine | zeichnet Einsätze auf der Grafikkarte; aus: die Routinen des Originals |
 | Schatten und Licht | Schatten der Stadt und der Fahrzeuge, Licht von Lampen, Schüssen und Explosionen |
-| Nebel und nasse Straßen | Dunst, Lichthöfe um Lampen, Spiegelungen auf ebenem Boden |
-| Häuser vor Agenten durchscheinend | ein Haus, das einen Agenten oder ein verfolgtes Fahrzeug verdeckt, wird als Ganzes durchscheinend, nur seine Kanten bleiben stehen |
+| Nebel; nasse Straßen | Dunst und Lichthöfe um Lampen; Spiegelungen auf ebenem Boden; einzeln schaltbar |
+| Durchscheinende Häuser | ein Haus, das einen Agenten oder ein verfolgtes Fahrzeug verdeckt, wird als Ganzes durchscheinend, nur seine Kanten bleiben stehen |
+| Hinweise anzeigen | im Einsatz führt von jedem Ziel ein Strich zu einer Aufschrift, was zu tun ist: eliminieren, überzeugen, bergen, beschützen, zum Zielpunkt bringen … Auch Gegner, die das Original verschweigt, sind markiert, und in Orange feindliche Bewaffnete in der Nähe deiner Agenten; braucht das moderne HUD |
 | Breitbild | füllt die Breite des Fensters bis 2,4:1; Pausenmenü und Videos bleiben 4:3 |
 | Grafikkarte | auf Windows-Rechnern mit zwei Karten, im Launcher; gilt nach einem Neustart |
 
@@ -124,10 +130,10 @@ tote Agenten wiederbeleben oder sofort gewinnen; danach geht es mit Enter weiter
 ## 6. Wenn etwas nicht klappt
 
 - **Der Launcher findet das Spiel nicht:** Wähle den Ordner der GOG-Version oder ihren Unterordner `SWARS`.
-- **Keine Musik:** Das CD-Abbild `game.gog` muss im Spielordner liegen.
-- **Das Spiel läuft langsam:** Grafikqualität senken oder Breitbild oder Nebel ausschalten.
+- **Keine Musik:** Das CD-Abbild `game.gog` muss beim Kopieren im Spielordner liegen.
+- **Das Spiel läuft langsam:** Grafikqualität senken oder Schatten, nasse Straßen oder Breitbild ausschalten.
 - **Etwas anderes:** Öffne ein [Issue](../../../issues) und hänge `syndicateredux.log` aus
-  `%LOCALAPPDATA%\syndicateredux.launcher` an. Bitte nie Spieldateien anhängen, auch nicht `schnellspielstand.bin`: Darin steckt
+  dem Ordner `gamedata` an. Bitte nie Spieldateien anhängen, auch nicht `schnellspielstand.bin`: Darin steckt
   der Speicher des laufenden Spiels.
 
 ---

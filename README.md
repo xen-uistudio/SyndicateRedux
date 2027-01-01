@@ -37,13 +37,13 @@ This is only a pointer to where you can buy the game legally; the project has no
 |---|---|
 | ![The new graphics engine and HUD](docs/images/en/mission.jpg) | ![The original look](docs/images/en/like-1996.jpg) |
 
-- **Graphics:** an engine of our own on the graphics card, with the resolution of the window, shadows, lights, fog and wet streets
+- **Graphics:** an engine of our own on the graphics card, with the resolution of the window, shadows, wide glowing lights, fog and wet streets; each option can be set on its own
 - **Widescreen:** up to 2.4:1 in missions, and you can zoom out twice as far
 - **Frame rate:** up to 120 frames per second; game speed stays the same
 - **HUD:** agents with a heart monitor, weapon list, redrawn scanner, names and pictures of things on the ground
 - **Menus:** our own mission, world map, cryo chamber, equipment and research screens, with the films of the original
 - **Controls:** every key can be changed, group commands, clicks that hit the ground exactly where the pointer is
-- **New abilities:** quick save in missions, see-through buildings in front of agents, control persuaded people, see armed
+- **New abilities:** labels at every target saying what to do, quick save in missions, see-through buildings in front of agents, control persuaded people, see armed
   explosives flash, restart a mission, cheats
 
 | Cryo chamber | Equipment |
@@ -54,18 +54,26 @@ This is only a pointer to where you can buy the game legally; the project has no
 
 A building that hides your agents turns see-through; only its edges remain.
 
-Graphics engine, shadows, fog, widescreen, see-through buildings, HUD and menus can each be switched off.
+![A line leads from the target to the label "Eliminate target"](docs/images/en/hints.jpg)
+
+Every target says what to do with it: eliminate, persuade, recover, protect, take to the destination.
+
+Graphics engine, shadows, fog, widescreen, see-through buildings, hints, HUD and menus can each be switched off.
 
 ## Getting started
 
 1. Install [Syndicate Wars from GOG](https://www.gog.com/en/game/syndicate_wars).
 2. Download the ZIP from the [releases](https://github.com/xen-uistudio/SyndicateRedux/releases) and extract it. The program is not signed, so Windows may show a warning the first
    time. There is no download for macOS yet; build it yourself ([see below](#build-and-run)).
-3. Start `SyndicateRedux.exe`. It looks for the game in the usual places; otherwise choose the folder yourself. Then click "Play".
+3. Put the extracted folder where it will stay and start `SyndicateRedux.exe`. It looks for the game in the usual places; otherwise
+   choose the folder yourself. Click "Copy game data" once, then "Play".
 
-The game files are read where they are and nothing is copied. Saved games, settings and a log are kept in
-`%LOCALAPPDATA%\syndicateredux.launcher` (Windows) or `~/Library/Application Support/syndicateredux.launcher` (macOS). Saved games
-of the GOG version are visible too, but only read.
+The launcher copies the game data, just under 1 GB, into the folder `gamedata` next to `SyndicateRedux.exe`. Your GOG installation stays
+unchanged. Saved games, settings and a log are kept there too. To update, extract the new version over the old one and keep
+`gamedata`. Under "Location" you can switch to the application data of your account, `%LOCALAPPDATA%\syndicateredux.launcher` (Windows) or
+`~/Library/Application Support/syndicateredux.launcher` (macOS); whatever is there already moves along. That place is also used when the
+folder of the program is not writable or you start it straight from the ZIP. The browser cache of the window always stays there.
+Saved games from version 0.1.0 move to `gamedata` on their own.
 
 The launcher and our menus are available in English and German, the game itself in every language of the GOG version: English,
 German, French, Italian, Spanish and Swedish.
@@ -78,7 +86,7 @@ This is an early version, tested on Windows 11 with the GOG version only.
 |---|---|
 | Menus, briefing and start of the first mission in all six languages; saving and loading; saved games of both campaigns | tested |
 | HUD, graphics engine, widescreen, in-between frames, quick save, see-through buildings, controlling persuaded people, cheats | tested in one to three missions; rain only simulated |
-| Fix for the original: persuaded people who are to be eliminated count as dealt with | tested in the first mission |
+| Fix for the original: persuaded people who are to be eliminated count as dealt with, also the saboteur in the church campaign | tested in two missions |
 | Sound effects, speech, CD music, FM music | produced; levels not yet compared with the original |
 | Later missions, whole campaigns | not tested yet |
 | macOS | source checked only; not built or run there yet |
@@ -119,7 +127,7 @@ saved games stay those of the original.
 | Folder | Content |
 |---|---|
 | `core` | the PC: processor (`cpu`, `fpu`), program loader (`le`), DOS, video, mouse, CD (`machine`), quick saving (`machine/snapshot`), files (`files`), replacement for the Miles sound library (`ail`), FM music (`fm`), values for the HUD (`hud`), contents of the original menus (`menu`), our own menus outside missions (`desk`), what the window draws itself (`view`), in-between frames (`paint`), native versions of its slowest steps (`quick`), drawings for the graphics card (`record`), their place in the city and the lights (`space`), scanner (`radar`), mission targets (`goal`), cheats (`cheat`) |
-| `src-tauri` | the launcher program: settings, finding the game, sound output, the running game |
+| `src-tauri` | the launcher program: settings, finding and copying the game, sound output, the running game |
 | `ui` | the interface in plain HTML, CSS and JavaScript; the graphics engine is `engine.js`, the menus outside missions are `desk.js`, the films in them `film.js` |
 | `docs` | guide and screenshots |
 | `third_party` | licences of the Rust libraries |

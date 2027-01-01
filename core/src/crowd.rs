@@ -44,6 +44,8 @@ pub struct State {
 
 /// Waffen, mit denen man jemanden angreift; ohne Überzeugungsstrahler, Medipack, Schild und Ähnliches.
 const FIGHT: u32 = 0xf29d_799f & !(1 << 6 | 1 << 20 | 1 << 8);
+/// Wer davon etwas trägt, ist gefährlich; dazu zählt der Elektroschocker. Passanten haben nur einen Schild.
+pub const ARMED: u32 = FIGHT | 1 << 10;
 /// Was der Spieler ihnen nicht in die Hand geben kann: Schild, Medipacks und den Elektroschocker (9). Der befreit im Original
 /// jeden Überzeugten in der Nähe, und das Spiel lässt ihn Überzeugte selbst nicht nehmen.
 const BARRED: u32 = 1 << 8 | 1 << 22 | 1 << 26 | 1 << 27;
